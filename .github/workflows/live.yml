@@ -1,8 +1,10 @@
-# Live checks against the real world, which unit tests can't see: does ESPN's feed still parse into healthy data,
-# and is the deployed server up and serving it? Fails (and GitHub emails you) when either breaks.
+# Live check against the real world, which unit tests can't see: is the server up, and is ESPN's feed still
+# parsing into healthy data? Fails (and GitHub emails you) when either breaks, including when the Mac that
+# hosts the server is off or asleep.
 #
-# To check the deployed server too, set a repository variable SCORELINE_URL (Settings > Secrets and variables >
-# Actions > Variables), e.g. https://scoreline-xyz.koyeb.app.
+# It checks the server, not ESPN directly: ESPN refuses requests from cloud machines like GitHub's runners,
+# which is why the server runs on a home Mac. Set the server's address as a repository secret SCORELINE_URL
+# (Settings > Secrets and variables > Actions); a secret, so the address stays out of the public logs.
 name: Live checks
 
 on:
@@ -22,8 +24,7 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
-      - name: ESPN feed
-        run: go run ./cmd/smoke -espn
-      - name: Deployed server
-        if: vars.SCORELINE_URL != ''
-        run: go run ./cmd/smoke -server "${{ vars.SCORELINE_URL }}"
+      - name: Server
+        env:
+          SCORELINE_URL: ${{ secrets.SCORELINE_URL }}
+        run: go run ./cmd/smoke -server "$SCORELINE_URL"

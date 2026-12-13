@@ -13,8 +13,8 @@ the data, and pushes every change over WebSocket to an Expo (React Native) app.
 
 ```
 ESPN ──fetch──> poller ──publish──> hub ──WebSocket──> app
-                (15 s while live,    (latest list per sport;
-                 5 min otherwise)     sends only real changes)
+                (15 s while live,    (full list on connect,
+                 5 min otherwise)     then only the matches that changed)
 ```
 
 - **One request per sport** refreshes every match, so polling stays cheap.
@@ -62,6 +62,22 @@ cd app && npm install && npx expo start
 Open Expo Go on your phone (same Wi-Fi as the computer) and scan the QR code. The app finds the server on the
 same machine as the Expo dev server; for a deployed server, set `EXPO_PUBLIC_SERVER_URL=wss://your-host`.
 
+## Hosting
+
+ESPN refuses requests from cloud providers (it returned 403 from Fly.io in two regions), so the server runs
+on a Mac at home and [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) gives it a stable public HTTPS
+address:
+
+```sh
+cd server && go build -o ~/.local/bin/scoreline-server .
+# a launch agent runs it at login under `caffeinate -s` (no sleep while on power) and restarts it if it exits
+launchctl kickstart -k gui/$(id -u)/com.shubhj46.scoreline   # restart after a rebuild
+tailscale funnel --bg 8080                                    # once; Tailscale remembers it
+```
+
+The release APK has the address built in: `EXPO_PUBLIC_SERVER_URL=wss://<host> ./gradlew assembleRelease`
+in `app/android`.
+
 ## Test
 
 ```sh
@@ -83,8 +99,8 @@ go run ./cmd/smoke -server http://localhost:8080 # a running server: /status, We
 ```
 
 `GET /status` reports each sport's match count and the age of its last successful poll, with HTTP 503 when a
-sport has no data or none newer than 11 minutes. `.github/workflows/live.yml` runs the smoke checks every 6 hours,
-against ESPN and, if the repository variable `SCORELINE_URL` is set, against the deployed server.
+sport has no data or none newer than 11 minutes. `.github/workflows/live.yml` runs the server check every 6 hours
+against the address in the repository secret `SCORELINE_URL` (ESPN blocks GitHub's runners, so it can't run `-espn`).
 
 ## License
 
