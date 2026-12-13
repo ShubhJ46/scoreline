@@ -23,11 +23,15 @@ func TestStreamSendsSnapshotThenUpdates(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+"/ws", nil)
+	conn, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+"/ws",
+		&websocket.DialOptions{CompressionMode: websocket.CompressionNoContextTakeover}) // as OkHttp offers
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.CloseNow()
+	if ext := resp.Header.Get("Sec-WebSocket-Extensions"); !strings.Contains(ext, "permessage-deflate") {
+		t.Fatalf("compression not negotiated: Sec-WebSocket-Extensions = %q", ext)
+	}
 
 	read := func() hub.Update {
 		t.Helper()

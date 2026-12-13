@@ -27,8 +27,14 @@ func NewHandler(h *hub.Hub) http.Handler {
 
 func streamUpdates(h *hub.Hub) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// Scores are public and read-only, and the app is not a browser page, so any origin may connect.
-		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
+		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
+			// Scores are public and read-only, and the app is not a browser page, so any origin may connect.
+			InsecureSkipVerify: true,
+			// Updates are full lists (~150 KB of football); deflate makes them ~7x smaller. Each message exceeds
+			// deflate's 32 KB window, so context takeover would add memory without compressing better.
+			// The app's WebSocket client (OkHttp) always offers permessage-deflate.
+			CompressionMode: websocket.CompressionNoContextTakeover,
+		})
 		if err != nil {
 			return // Accept has already written the HTTP error
 		}

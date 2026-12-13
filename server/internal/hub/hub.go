@@ -13,8 +13,8 @@ import (
 )
 
 // Update is the one message clients receive: the full current list for a sport.
-// ponytail: whole-list pushes (~150 KB for three days of football); send per-match diffs or compress
-// before clients run on mobile data.
+// ponytail: whole-list pushes (~150 KB of football, ~20 KB on the wire with the API's compression);
+// send per-match diffs if that is still too much.
 type Update struct {
 	Sport   match.Sport   `json:"sport"`
 	Matches []match.Match `json:"matches"`
