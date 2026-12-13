@@ -1,0 +1,93 @@
+package espn
+
+import (
+	"math"
+	"os"
+	"testing"
+
+	"github.com/ShubhJ46/scoreline/server/internal/match"
+)
+
+// parseFixture parses a testdata file and indexes the matches by their first team's name.
+// Fixtures are trimmed real responses (13 Dec 2026), each match an edge case seen live.
+func parseFixture(t *testing.T, sport match.Sport, file string) map[string]match.Match {
+	t.Helper()
+	body, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms, err := Parse(sport, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byTeam := map[string]match.Match{}
+	for _, m := range ms {
+		if m.Sport != sport || len(m.Teams) != 2 || m.League == "" || m.Start.IsZero() {
+			t.Errorf("malformed match %+v", m)
+		}
+		byTeam[m.Teams[0].Name] = m
+	}
+	return byTeam
+}
+
+func TestParseCricket(t *testing.T) {
+	ms := parseFixture(t, match.Cricket, "testdata/cricket.json")
+	cases := []struct {
+		team0, why string
+		state      match.State
+		status     string
+		priority   int
+	}{
+		{"India", "toss-only summary, battingTeamId set",
+			match.Live, "India batting · RR 6.98", 0},
+		{"South Africa A", "battingTeamId 0: batting side inferred from overs",
+			match.Live, "England Lions batting · RR 3.25", 3},
+		{"Pakistan Under-19s", `"in" but no ball bowled`,
+			match.Scheduled, "Starts at 09:30 local time", 2},
+		{"Indonesia Women Under-19s", `"in" but finished`,
+			match.Finished, "Match tied (INA-WMN U19 won the one-over eliminator)", 3},
+	}
+	for _, c := range cases {
+		m, ok := ms[c.team0]
+		if !ok {
+			t.Errorf("no match with %s first", c.team0)
+			continue
+		}
+		if m.State != c.state || m.Status != c.status || m.Priority != c.priority {
+			t.Errorf("%s (%s): got %q %q p%d, want %q %q p%d",
+				c.team0, c.why, m.State, m.Status, m.Priority, c.state, c.status, c.priority)
+		}
+	}
+}
+
+func TestParseFootball(t *testing.T) {
+	ms := parseFixture(t, match.Football, "testdata/football.json")
+	m, ok := ms["Granada"] // the home side, listed second by ESPN
+	if !ok || m.State != match.Live || m.Teams[0].Score != "0" || m.Status == "" {
+		t.Fatalf("unexpected football parse: %+v", ms)
+	}
+}
+
+func TestParseRejectsGarbage(t *testing.T) {
+	if _, err := Parse(match.Cricket, []byte("<html>rate limited</html>")); err == nil {
+		t.Fatal("want an error for a non-JSON body")
+	}
+}
+
+func TestRunRate(t *testing.T) {
+	cases := map[string]float64{
+		"284/3 (40.4/50 ov)":           284 / (40 + 4.0/6),
+		"173 & 78/1 (24 ov)":           78.0 / 24, // current innings only
+		"52/4 (9.4/20 ov, target 189)": 52 / (9 + 4.0/6),
+	}
+	for score, want := range cases {
+		if got, ok := runRate(score); !ok || math.Abs(got-want) > 1e-9 {
+			t.Errorf("runRate(%q) = %v, %v; want %v", score, got, ok, want)
+		}
+	}
+	for _, score := range []string{"", "295", "0/0 (0 ov)"} {
+		if _, ok := runRate(score); ok {
+			t.Errorf("runRate(%q) should be unknown", score)
+		}
+	}
+}

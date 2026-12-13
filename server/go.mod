@@ -1,4 +1,4 @@
-module scoreline
+module github.com/ShubhJ46/scoreline/server
 
 go 1.27.5
 
