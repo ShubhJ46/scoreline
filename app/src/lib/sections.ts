@@ -28,21 +28,24 @@ export function compareMatches(a: Match, b: Match, newestFirst = false): number 
 }
 
 /**
- * Groups matches into Live / Upcoming / Results, sorts each with favourites first, and cuts collapsed ones
- * to PAGE_SIZE.
+ * Groups matches into Live / Upcoming / Results and cuts collapsed ones to PAGE_SIZE. Each is sorted by
+ * relevance (a search's rank, lower first) if given, then favourites, then compareMatches.
  */
 export function buildSections(
   matches: Match[],
   isExpanded: (state: MatchState) => boolean,
   favourites: Favourites = new Set(),
+  relevance: (m: Match) => number = () => 0,
   pageSize = PAGE_SIZE,
 ): MatchSection[] {
-  const fav = new Map(matches.map((m) => [m.id, isFavourite(m, favourites)]));
-  const favFirst = (a: Match, b: Match) => Number(fav.get(b.id)) - Number(fav.get(a.id));
+  // Each match's sort key, computed once rather than in every comparison. Non-favourites add 0.5, so
+  // relevance always wins and favourites break its ties.
+  const key = new Map(matches.map((m) => [m.id, relevance(m) + (isFavourite(m, favourites) ? 0 : 0.5)]));
+  const byKey = (a: Match, b: Match) => key.get(a.id)! - key.get(b.id)!;
   return LAYOUT.map(({ state, title, newestFirst }) => {
     const all = matches
       .filter((m) => m.state === state)
-      .sort((a, b) => favFirst(a, b) || compareMatches(a, b, newestFirst));
+      .sort((a, b) => byKey(a, b) || compareMatches(a, b, newestFirst));
     const expanded = isExpanded(state);
     return { state, title, total: all.length, expanded, data: expanded ? all : all.slice(0, pageSize) };
   }).filter((s) => s.total > 0);

@@ -8,7 +8,7 @@ import { buildSections, compareMatches } from './sections.ts';
 import { splitScore, statusLine } from './format.ts';
 import { parseUpdate } from './protocol.ts';
 import { toggled } from './favourites.ts';
-import { matchesQuery } from './search.ts';
+import { searchRank } from './search.ts';
 
 function m(id: string, over: Partial<Match> = {}): Match {
   return {
@@ -56,10 +56,10 @@ test('sections: Live, Upcoming, Results; empty ones dropped; results newest firs
 
 test('collapsed sections show a page; expanded show everything', () => {
   const ms = Array.from({ length: 12 }, (_, i) => m(String(i).padStart(2, '0')));
-  const [collapsed] = buildSections(ms, () => false, new Set(), 5);
+  const [collapsed] = buildSections(ms, () => false, new Set(), undefined, 5);
   assert.equal(collapsed.data.length, 5);
   assert.equal(collapsed.total, 12);
-  const [expanded] = buildSections(ms, () => true, new Set(), 5);
+  const [expanded] = buildSections(ms, () => true, new Set(), undefined, 5);
   assert.equal(expanded.data.length, 12);
 });
 
@@ -84,8 +84,19 @@ test('toggled adds a name, then removes it', () => {
 test('search ignores case and accents, and needs every word', () => {
   const team = (name: string, abbr = '') => ({ name, abbr, score: '', winner: false });
   const derby = m('x', { league: 'Spanish LALIGA', teams: [team('Atlético de Madrid', 'ATM'), team('Real Madrid', 'RMA')] });
-  for (const q of ['atletico', 'REAL madrid', 'laliga rma', '  ']) assert.ok(matchesQuery(derby, q), q);
-  for (const q of ['barcelona', 'real betis']) assert.ok(!matchesQuery(derby, q), q);
+  for (const q of ['atletico', 'REAL madrid', 'laliga rma']) assert.notEqual(searchRank(derby, q), undefined, q);
+  for (const q of ['barcelona', 'real betis']) assert.equal(searchRank(derby, q), undefined, q);
+});
+
+test('search ranks an exact team above a partial name above a league-only match', () => {
+  const team = (name: string) => ({ name, abbr: '', score: '', winner: false });
+  const ms = [
+    m('aleague', { league: 'Australian A-League Men', teams: [team('Perth Glory'), team('Melbourne City')] }),
+    m('state', { teams: [team('South Australia Women'), team('Western Australia Women')] }),
+    m('test', { start: '2026-12-09T02:20:00Z', teams: [team('Australia'), team('New Zealand')] }),
+  ];
+  const rank = (x: Match) => searchRank(x, 'Australia')!;
+  assert.deepEqual(buildSections(ms, () => true, new Set(), rank)[0].data.map((x) => x.id), ['test', 'state', 'aleague']);
 });
 
 test('splitScore', () => {

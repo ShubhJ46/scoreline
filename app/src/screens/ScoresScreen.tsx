@@ -7,7 +7,7 @@ import { SportTabs } from '../components/SportTabs';
 import { SERVER_URL } from '../config';
 import { useFavourites } from '../hooks/useFavourites';
 import { useMatches } from '../hooks/useMatches';
-import { matchesQuery } from '../lib/search';
+import { searchRank } from '../lib/search';
 import { buildSections, PAGE_SIZE, type MatchSection } from '../lib/sections';
 import { colors, font, radius, space } from '../theme';
 import type { MatchState, Sport } from '../types';
@@ -27,8 +27,13 @@ export function ScoresScreen() {
   // A search looks across both sports and shows every result, so a team is found whichever tab is open.
   const sections = useMemo(() => {
     if (!searching) return buildSections(matches[sport], (state) => expanded.has(`${sport}:${state}`), favourites);
-    const found = [...matches.cricket, ...matches.football].filter((m) => matchesQuery(m, query));
-    return buildSections(found, () => true, favourites);
+    const rank = new Map<string, number>();
+    const found = [...matches.cricket, ...matches.football].filter((m) => {
+      const r = searchRank(m, query);
+      if (r !== undefined) rank.set(m.id, r);
+      return r !== undefined;
+    });
+    return buildSections(found, () => true, favourites, (m) => rank.get(m.id)!);
   }, [matches, sport, expanded, favourites, query, searching]);
 
   const toggle = useCallback(
