@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Match, Team } from '../types.ts';
-import { buildSections, compareMatches } from './sections.ts';
+import { buildSections, compareMatches, searchSection } from './sections.ts';
 import { splitScore, statusLine } from './format.ts';
 import { parseUpdate } from './protocol.ts';
 import { toggled } from './favourites.ts';
@@ -90,14 +90,17 @@ test('search ignores case and accents, and needs every word', () => {
   for (const q of ['barcelona', 'real betis']) assert.equal(searchRank(derby, q), undefined, q);
 });
 
-test('search ranks an exact team above a partial name above a league-only match', () => {
+test('search is one list: exact team, then partial name, then league-only, across states', () => {
   const ms = [
-    m('aleague', { league: 'Australian A-League Men', teams: [team('Perth Glory'), team('Melbourne City')] }),
-    m('state', { teams: [team('South Australia Women'), team('Western Australia Women')] }),
-    m('test', { start: '2026-12-09T02:20:00Z', teams: [team('Australia'), team('New Zealand')] }),
+    m('aleague', { state: 'post', league: 'Australian A-League Men', teams: [team('Perth Glory'), team('Melbourne City')] }),
+    m('state', { state: 'pre', teams: [team('South Australia Women'), team('Western Australia Women')] }),
+    m('test', { state: 'post', start: '2026-12-09T02:20:00Z', teams: [team('Australia'), team('New Zealand')] }),
+    m('other', { teams: [team('India'), team('England')] }),
   ];
-  const rank = (x: Match) => searchRank(x, 'Australia')!;
-  assert.deepEqual(buildSections(ms, () => true, { relevance: rank })[0].data.map((x) => x.id), ['test', 'state', 'aleague']);
+  const [s] = searchSection(ms, 'Australia');
+  assert.equal(s.title, '3 matches');
+  assert.deepEqual(s.data.map((x) => x.id), ['test', 'state', 'aleague']);
+  assert.deepEqual(searchSection(ms, 'brazil'), []);
 });
 
 test('splitScore', () => {

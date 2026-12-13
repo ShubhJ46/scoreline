@@ -1,11 +1,12 @@
 import type { Match, MatchState } from '../types';
 import { isFavourite, type Favourites } from './favourites.ts';
+import { searchRank } from './search.ts';
 
 /** How many matches a section shows before "Show all". */
 export const PAGE_SIZE = 5;
 
 export type MatchSection = {
-  state: MatchState;
+  state: MatchState | null; // null for search results, which span every state and aren't paged
   title: string;
   data: Match[]; // the matches to render
   total: number; // matches in the section, rendered or not
@@ -27,33 +28,42 @@ export function compareMatches(a: Match, b: Match, newestFirst = false): number 
   return a.priority - b.priority || (newestFirst ? -byTime : byTime) || a.id.localeCompare(b.id);
 }
 
-type SectionOptions = {
-  favourites?: Favourites;
-  /** A search's rank for each match, lower first. */
-  relevance?: (m: Match) => number;
-  /** Matches a collapsed section shows; Infinity turns paging off. */
-  pageSize?: number;
-};
+type SectionOptions = { favourites?: Favourites; pageSize?: number };
 
-/**
- * Groups matches into Live / Upcoming / Results and cuts collapsed ones to pageSize. Each is sorted by
- * relevance, then favourites first, then compareMatches.
- */
+/** Groups matches into Live / Upcoming / Results, favourites first in each, and cuts collapsed ones to pageSize. */
 export function buildSections(
   matches: Match[],
   isExpanded: (state: MatchState) => boolean,
-  { favourites = new Set(), relevance = () => 0, pageSize = PAGE_SIZE }: SectionOptions = {},
+  { favourites = new Set(), pageSize = PAGE_SIZE }: SectionOptions = {},
 ): MatchSection[] {
-  // Computed once per match rather than in every comparison.
-  const rel = new Map(matches.map((m) => [m.id, relevance(m)]));
-  const fav = new Map(matches.map((m) => [m.id, isFavourite(m, favourites)]));
-  const byRelevance = (a: Match, b: Match) => rel.get(a.id)! - rel.get(b.id)!;
-  const favFirst = (a: Match, b: Match) => Number(fav.get(b.id)) - Number(fav.get(a.id));
+  const fav = new Map(matches.map((m) => [m.id, isFavourite(m, favourites)])); // once, not per comparison
   return LAYOUT.map(({ state, title, newestFirst }) => {
     const all = matches
       .filter((m) => m.state === state)
-      .sort((a, b) => byRelevance(a, b) || favFirst(a, b) || compareMatches(a, b, newestFirst));
+      .sort((a, b) => Number(fav.get(b.id)) - Number(fav.get(a.id)) || compareMatches(a, b, newestFirst));
     const expanded = isExpanded(state);
     return { state, title, total: all.length, expanded, data: expanded ? all : all.slice(0, pageSize) };
   }).filter((s) => s.total > 0);
+}
+
+/**
+ * Matches for a search as one list, best first: by searchRank, then favourites, then Live / Upcoming /
+ * Results, then compareMatches. Empty when nothing matches.
+ */
+export function searchSection(matches: Match[], query: string, favourites: Favourites = new Set()): MatchSection[] {
+  const stateOrder = (m: Match) => LAYOUT.findIndex((l) => l.state === m.state);
+  const found = matches.flatMap((m) => {
+    const rank = searchRank(m, query);
+    return rank === undefined ? [] : [{ m, key: [rank, isFavourite(m, favourites) ? 0 : 1, stateOrder(m)] }];
+  });
+  found.sort(
+    (a, b) =>
+      a.key[0] - b.key[0] ||
+      a.key[1] - b.key[1] ||
+      a.key[2] - b.key[2] ||
+      compareMatches(a.m, b.m, a.m.state === 'post'),
+  );
+  const data = found.map((x) => x.m);
+  const title = data.length === 1 ? '1 match' : `${data.length} matches`;
+  return data.length ? [{ state: null, title, data, total: data.length, expanded: true }] : [];
 }
