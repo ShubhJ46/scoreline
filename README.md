@@ -80,6 +80,11 @@ launchctl kickstart -k gui/$(id -u)/com.shubhj46.scoreline  # after each rebuild
 The release APK has the address built in: `EXPO_PUBLIC_SERVER_URL=wss://<host> ./gradlew assembleRelease`
 in `app/android`.
 
+When the Mac is asleep or off, the app notices (the server sends a heartbeat every 20 s, so a silent
+connection means it's gone), reads ESPN directly from the phone every 30 s, and shows "live · direct from
+ESPN" until the server answers again. Phones are ordinary home or mobile connections, which ESPN serves.
+`app/src/lib/espn.ts` is a port of the server's ESPN parsing, so a change to one needs the other.
+
 ## Test
 
 ```sh

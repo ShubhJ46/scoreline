@@ -15,9 +15,16 @@ import (
 
 const writeTimeout = 10 * time.Second
 
+// heartbeat is how often an idle stream sends heartbeatMsg. A sleeping Mac leaves the app's connection open
+// but silent, and the app can't see WebSocket pings, so it treats a long silence as the server being gone.
+const heartbeat = 20 * time.Second
+
+var heartbeatMsg = []byte(`{"heartbeat":true}`)
+
 // NewHandler routes:
 //
-//	GET /ws                     a full snapshot of every sport, then the changed matches as they change
+//	GET /ws                     a full snapshot of every sport, then the changed matches as they change,
+//	                            and a heartbeat when nothing has been sent for a while
 //	GET /matches?sport=cricket  latest list for one sport (curl-friendly)
 //	GET /status                 data freshness per sport; 503 when a sport has none or it is older than staleAfter
 func NewHandler(h *hub.Hub, staleAfter time.Duration) http.Handler {
@@ -57,6 +64,8 @@ func streamUpdates(h *hub.Hub) http.HandlerFunc {
 				return
 			}
 		}
+		idle := time.NewTimer(heartbeat)
+		defer idle.Stop()
 		for {
 			select {
 			case <-ctx.Done():
@@ -65,7 +74,12 @@ func streamUpdates(h *hub.Hub) http.HandlerFunc {
 				if !ok || !send(msg) {
 					return // !ok: we fell behind; the app reconnects and starts again from a full snapshot
 				}
+			case <-idle.C:
+				if !send(heartbeatMsg) {
+					return
+				}
 			}
+			idle.Reset(heartbeat)
 		}
 	}
 }

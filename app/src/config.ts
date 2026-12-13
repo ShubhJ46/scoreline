@@ -6,3 +6,8 @@ const devHost = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
 export const SERVER_URL = process.env.EXPO_PUBLIC_SERVER_URL ?? `ws://${devHost}:8080`;
 
 export const RECONNECT_DELAY_MS = 3000;
+
+// With no word from the server for this long (it sends a heartbeat every 20 s), the app reads ESPN itself.
+export const SERVER_SILENCE_MS = 45_000;
+// How often the app reads ESPN while the server is unreachable: about 137 KB for both sports each time.
+export const DIRECT_POLL_MS = 30_000;

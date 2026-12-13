@@ -15,7 +15,7 @@ type SectionKey = `${Sport}:${MatchState}`;
 
 /** The app's only screen: a sport switcher over Live / Upcoming / Results lists. */
 export function ScoresScreen() {
-  const { matches, connected } = useMatches();
+  const { matches, source } = useMatches();
   const { favourites, toggle: toggleFavourite } = useFavourites();
   const [sport, setSport] = useState<Sport>('cricket');
   // Remembered per sport, so switching tabs and back keeps what you expanded.
@@ -50,8 +50,8 @@ export function ScoresScreen() {
         <Text style={styles.title} accessibilityRole="header">
           Scoreline
         </Text>
-        <Text style={[styles.connection, !connected && styles.disconnected]}>
-          {connected ? 'live' : 'reconnecting…'}
+        <Text style={[styles.connection, !source && styles.disconnected]}>
+          {source === 'server' ? 'live' : source === 'espn' ? 'live · direct from ESPN' : 'reconnecting…'}
         </Text>
       </View>
       <View style={styles.search}>
@@ -93,7 +93,7 @@ export function ScoresScreen() {
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           <Text style={styles.empty}>
-            {!connected ? `Can't reach ${SERVER_URL}` : searching ? `Nothing matches "${q}".` : 'No matches right now.'}
+            {!source ? `Can't reach ${SERVER_URL} or ESPN` : searching ? `Nothing matches "${q}".` : 'No matches right now.'}
           </Text>
         }
       />
