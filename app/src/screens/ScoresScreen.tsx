@@ -5,6 +5,7 @@ import { MatchCard } from '../components/MatchCard';
 import { ShowMoreButton } from '../components/ShowMoreButton';
 import { SportTabs } from '../components/SportTabs';
 import { SERVER_URL } from '../config';
+import { useFavourites } from '../hooks/useFavourites';
 import { useMatches } from '../hooks/useMatches';
 import { buildSections, PAGE_SIZE, type MatchSection } from '../lib/sections';
 import { colors, font, space } from '../theme';
@@ -15,13 +16,14 @@ type SectionKey = `${Sport}:${MatchState}`;
 /** The app's only screen: a sport switcher over Live / Upcoming / Results lists. */
 export function ScoresScreen() {
   const { matches, connected } = useMatches();
+  const { favourites, toggle: toggleFavourite } = useFavourites();
   const [sport, setSport] = useState<Sport>('cricket');
   // Remembered per sport, so switching tabs and back keeps what you expanded.
   const [expanded, setExpanded] = useState<ReadonlySet<SectionKey>>(new Set());
 
   const sections = useMemo(
-    () => buildSections(matches[sport], (state) => expanded.has(`${sport}:${state}`)),
-    [matches, sport, expanded],
+    () => buildSections(matches[sport], (state) => expanded.has(`${sport}:${state}`), favourites),
+    [matches, sport, expanded, favourites],
   );
 
   const toggle = useCallback(
@@ -49,7 +51,9 @@ export function ScoresScreen() {
       <SectionList<MatchSection['data'][number], MatchSection>
         sections={sections}
         keyExtractor={(m) => m.id}
-        renderItem={({ item }) => <MatchCard match={item} />}
+        renderItem={({ item }) => (
+          <MatchCard match={item} favourites={favourites} onToggleFavourite={toggleFavourite} />
+        )}
         renderSectionHeader={({ section }) => (
           <Text style={styles.sectionTitle} accessibilityRole="header">
             {section.title}

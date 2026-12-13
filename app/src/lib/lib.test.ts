@@ -7,6 +7,7 @@ import type { Match } from '../types.ts';
 import { buildSections, compareMatches } from './sections.ts';
 import { splitScore, statusLine } from './format.ts';
 import { parseUpdate } from './protocol.ts';
+import { toggled } from './favourites.ts';
 
 function m(id: string, over: Partial<Match> = {}): Match {
   return {
@@ -54,11 +55,29 @@ test('sections: Live, Upcoming, Results; empty ones dropped; results newest firs
 
 test('collapsed sections show a page; expanded show everything', () => {
   const ms = Array.from({ length: 12 }, (_, i) => m(String(i).padStart(2, '0')));
-  const [collapsed] = buildSections(ms, () => false, 5);
+  const [collapsed] = buildSections(ms, () => false, new Set(), 5);
   assert.equal(collapsed.data.length, 5);
   assert.equal(collapsed.total, 12);
-  const [expanded] = buildSections(ms, () => true, 5);
+  const [expanded] = buildSections(ms, () => true, new Set(), 5);
   assert.equal(expanded.data.length, 12);
+});
+
+test('favourite teams and leagues come first, exact names only', () => {
+  const team = (name: string) => ({ name, abbr: '', score: '', winner: false });
+  const ms = [
+    m('top', { priority: 0 }),
+    m('sc', { teams: [team('Barcelona SC')] }),
+    m('barca', { teams: [team('Barcelona')] }),
+    m('epl', { league: 'English Premier League' }),
+  ];
+  const favs = new Set(['Barcelona', 'English Premier League']);
+  assert.deepEqual(buildSections(ms, () => true, favs)[0].data.map((x) => x.id), ['barca', 'epl', 'top', 'sc']);
+});
+
+test('toggled adds a name, then removes it', () => {
+  const once = toggled(new Set(), 'Chelsea');
+  assert.ok(once.has('Chelsea'));
+  assert.equal(toggled(once, 'Chelsea').size, 0);
 });
 
 test('splitScore', () => {

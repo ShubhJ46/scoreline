@@ -1,11 +1,18 @@
 import { memo } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { Favourites } from '../lib/favourites';
 import { splitScore, statusLine } from '../lib/format';
 import { colors, font, radius, space } from '../theme';
 import type { Match, Team } from '../types';
+import { StarButton } from './StarButton';
 
-/** One match: league, both teams with scores, and its status. Tapping opens the full scorecard. */
-export const MatchCard = memo(function MatchCard({ match }: { match: Match }) {
+type Props = { match: Match; favourites: Favourites; onToggleFavourite: (name: string) => void };
+
+/**
+ * One match: league, both teams with scores, and its status. Tapping opens the full scorecard; the stars
+ * favourite a league or team.
+ */
+export const MatchCard = memo(function MatchCard({ match, favourites, onToggleFavourite }: Props) {
   const live = match.state === 'in';
   const status = statusLine(match);
   const { link } = match;
@@ -18,11 +25,17 @@ export const MatchCard = memo(function MatchCard({ match }: { match: Match }) {
       accessibilityRole="link"
       accessibilityLabel={`${match.teams.map((t) => `${t.name} ${t.score}`).join(' versus ')}. ${status}`}
     >
-      <Text style={styles.league} numberOfLines={1}>
-        {match.league}
-      </Text>
+      <View style={styles.row}>
+        <StarButton name={match.league} starred={favourites.has(match.league)} onToggle={onToggleFavourite} />
+        <Text style={styles.league} numberOfLines={1}>
+          {match.league}
+        </Text>
+      </View>
       {match.teams.map((team) => (
-        <TeamRow key={team.name} team={team} />
+        <View key={team.name} style={styles.row}>
+          <StarButton name={team.name} starred={favourites.has(team.name)} onToggle={onToggleFavourite} />
+          <TeamRow team={team} />
+        </View>
       ))}
       <Text style={[styles.status, live && styles.live]} numberOfLines={2}>
         {live ? '● ' : ''}
@@ -35,7 +48,7 @@ export const MatchCard = memo(function MatchCard({ match }: { match: Match }) {
 function TeamRow({ team }: { team: Team }) {
   const [score, detail] = splitScore(team.score);
   return (
-    <View style={styles.teamRow}>
+    <View style={[styles.row, styles.teamRow]}>
       {team.logo ? <Image source={{ uri: team.logo }} style={styles.logo} /> : <View style={styles.logo} />}
       <Text style={[styles.team, team.winner && styles.bold]} numberOfLines={1}>
         {team.name}
@@ -58,8 +71,9 @@ const styles = StyleSheet.create({
     gap: 6,
     overflow: 'hidden', // keeps the Android ripple inside the rounded corners
   },
-  league: { fontSize: font.small, color: colors.textMuted },
-  teamRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  league: { flex: 1, fontSize: font.small, color: colors.textMuted },
+  teamRow: { flex: 1 },
   logo: { width: 20, height: 20 },
   team: { flex: 1, fontSize: font.body, color: colors.text },
   scoreColumn: { alignItems: 'flex-end', maxWidth: '50%' },

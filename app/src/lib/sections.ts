@@ -1,4 +1,5 @@
 import type { Match, MatchState } from '../types';
+import { isFavourite, type Favourites } from './favourites.ts';
 
 /** How many matches a section shows before "Show all". */
 export const PAGE_SIZE = 5;
@@ -26,14 +27,22 @@ export function compareMatches(a: Match, b: Match, newestFirst = false): number 
   return a.priority - b.priority || (newestFirst ? -byTime : byTime) || a.id.localeCompare(b.id);
 }
 
-/** Groups matches into Live / Upcoming / Results, sorts each, and cuts collapsed ones to PAGE_SIZE. */
+/**
+ * Groups matches into Live / Upcoming / Results, sorts each with favourites first, and cuts collapsed ones
+ * to PAGE_SIZE.
+ */
 export function buildSections(
   matches: Match[],
   isExpanded: (state: MatchState) => boolean,
+  favourites: Favourites = new Set(),
   pageSize = PAGE_SIZE,
 ): MatchSection[] {
+  const fav = new Map(matches.map((m) => [m.id, isFavourite(m, favourites)]));
+  const favFirst = (a: Match, b: Match) => Number(fav.get(b.id)) - Number(fav.get(a.id));
   return LAYOUT.map(({ state, title, newestFirst }) => {
-    const all = matches.filter((m) => m.state === state).sort((a, b) => compareMatches(a, b, newestFirst));
+    const all = matches
+      .filter((m) => m.state === state)
+      .sort((a, b) => favFirst(a, b) || compareMatches(a, b, newestFirst));
     const expanded = isExpanded(state);
     return { state, title, total: all.length, expanded, data: expanded ? all : all.slice(0, pageSize) };
   }).filter((s) => s.total > 0);

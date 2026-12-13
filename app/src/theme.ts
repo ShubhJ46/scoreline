@@ -9,6 +9,7 @@ export const colors = {
   textSecondary: '#52525b',
   textMuted: '#71717a',
   accent: '#2563eb',
+  favourite: '#f59e0b',
   live: '#dc2626',
   connected: '#16a34a',
 };
