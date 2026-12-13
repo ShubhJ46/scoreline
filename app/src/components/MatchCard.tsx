@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   league: { flex: 1, fontSize: font.small, color: colors.textMuted },
   teamRow: { flex: 1 },
-  logo: { width: 20, height: 20 },
+  logo: { width: 20, height: 20 }, // the server asks ESPN for 64 px logos: enough for 3x screens at this size
   team: { flex: 1, fontSize: font.body, color: colors.text },
   scoreColumn: { alignItems: 'flex-end', maxWidth: '50%' },
   score: { fontSize: font.body, color: colors.text, fontVariant: ['tabular-nums'] },

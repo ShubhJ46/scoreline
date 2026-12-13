@@ -131,9 +131,8 @@ func battingTeam(e event) string {
 // logoSize is the logo edge in pixels: the app draws logos at 20 dp, about 60 px on a phone.
 const logoSize = "64"
 
-// smallLogo points an ESPN logo at ESPN's image resizer. The originals are 500x500 (about 1 MB each once
-// decoded), and a long list of them costs the app hundreds of MB; at 64x64 each is ~1.7 KB to download.
-// Logos from anywhere else are returned unchanged.
+// smallLogo points an ESPN logo at ESPN's image resizer at logoSize px: the 500 px originals cost the app
+// about 1 MB of memory each. Other URLs pass through.
 func smallLogo(logo string) string {
 	u, err := url.Parse(logo)
 	if err != nil || u.Host != "a.espncdn.com" || u.RawQuery != "" {
