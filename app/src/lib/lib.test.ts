@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import type { Match, Team } from '../types.ts';
 import { buildSections, compareMatches, searchSection } from './sections.ts';
 import { splitScore, statusLine } from './format.ts';
-import { parseUpdate } from './protocol.ts';
+import { applyUpdate, parseUpdate } from './protocol.ts';
 import { toggled } from './favourites.ts';
 import { searchRank } from './search.ts';
 
@@ -103,6 +103,13 @@ test('search is one list: exact team, then partial name, then league-only, acros
   assert.deepEqual(searchSection(ms, 'brazil'), []);
 });
 
+test('updates: a full one replaces the list, a partial one merges by id', () => {
+  const list = [m('1', { status: 'a' }), m('2', { status: 'a' }), m('3', { status: 'a' })];
+  const merged = applyUpdate(list, { sport: 'cricket', full: false, matches: [m('2', { status: 'b' }), m('4')], removed: ['3'] });
+  assert.deepEqual(merged.map((x) => `${x.id}${x.status}`), ['1a', '2b', '4']);
+  assert.deepEqual(applyUpdate(list, { sport: 'cricket', full: true, matches: [m('9')], removed: [] }).map((x) => x.id), ['9']);
+});
+
 test('splitScore', () => {
   assert.deepEqual(splitScore('52/4 (9.4/20 ov, target 189)'), ['52/4', '9.4/20 ov, target 189']);
   assert.deepEqual(splitScore('173 & 78/1 (24 ov)'), ['173 & 78/1', '24 ov']);
@@ -120,7 +127,8 @@ test('statusLine shows the source text once an upcoming start time has passed', 
 });
 
 test('parseUpdate rejects malformed messages', () => {
-  assert.deepEqual(parseUpdate('{"sport":"cricket","matches":[]}'), { sport: 'cricket', matches: [] });
+  assert.deepEqual(parseUpdate('{"sport":"cricket","matches":[]}'), { sport: 'cricket', full: false, matches: [], removed: [] });
+  assert.equal(parseUpdate('{"sport":"cricket","full":true,"matches":[]}')?.full, true);
   for (const bad of ['not json', 'null', '{"sport":"chess","matches":[]}', '{"sport":"cricket"}']) {
     assert.equal(parseUpdate(bad), null, bad);
   }

@@ -25,5 +25,8 @@ export type Match = {
   link?: string;
 };
 
-/** The one message the server sends: the full current list for a sport. */
-export type Update = { sport: Sport; matches: Match[] };
+/**
+ * The one message the server sends. A full update (on connect) is the sport's whole list; otherwise
+ * matches are new or changed ones to add or replace by id, and removed lists ids that are gone.
+ */
+export type Update = { sport: Sport; full: boolean; matches: Match[]; removed: string[] };

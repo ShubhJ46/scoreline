@@ -46,7 +46,7 @@ func TestStreamSendsSnapshotThenUpdates(t *testing.T) {
 		return u
 	}
 
-	if u := read(); u.Sport != match.Cricket || u.Matches[0].Status != "before" {
+	if u := read(); u.Sport != match.Cricket || !u.Full || u.Matches[0].Status != "before" {
 		t.Fatalf("snapshot = %+v", u)
 	}
 	h.Publish(match.Cricket, []match.Match{{ID: "1", Status: "after"}})

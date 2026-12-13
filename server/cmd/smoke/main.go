@@ -128,6 +128,10 @@ func checkServer(ctx context.Context, r *report, base string) {
 		}
 		if !got[u.Sport] {
 			got[u.Sport] = true
+			if !u.Full {
+				r.fail("/ws: first %s message was not a full snapshot", u.Sport)
+				return
+			}
 			r.data(u.Sport, u.Matches)
 		}
 	}

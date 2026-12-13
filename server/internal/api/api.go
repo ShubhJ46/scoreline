@@ -17,7 +17,7 @@ const writeTimeout = 10 * time.Second
 
 // NewHandler routes:
 //
-//	GET /ws                     snapshot of every sport, then each update as it happens
+//	GET /ws                     a full snapshot of every sport, then the changed matches as they change
 //	GET /matches?sport=cricket  latest list for one sport (curl-friendly)
 //	GET /status                 data freshness per sport; 503 when a sport has none or it is older than staleAfter
 func NewHandler(h *hub.Hub, staleAfter time.Duration) http.Handler {
@@ -33,8 +33,9 @@ func streamUpdates(h *hub.Hub) http.HandlerFunc {
 		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 			// Scores are public and read-only, and the app is not a browser page, so any origin may connect.
 			InsecureSkipVerify: true,
-			// Updates are full lists (~150 KB of football); deflate makes them ~7x smaller. Each message exceeds
-			// deflate's 32 KB window, so context takeover would add memory without compressing better.
+			// The snapshot on connect is a full list (~150 KB of football); deflate makes it ~7x smaller where
+			// nothing in between strips the extension (Cloudflare does). Later updates are small diffs.
+			// Each full list exceeds deflate's 32 KB window, so context takeover would add memory for little gain.
 			// The app's WebSocket client (OkHttp) always offers permessage-deflate.
 			CompressionMode: websocket.CompressionNoContextTakeover,
 		})
@@ -62,9 +63,9 @@ func streamUpdates(h *hub.Hub) http.HandlerFunc {
 			select {
 			case <-ctx.Done():
 				return
-			case msg := <-updates:
-				if !send(msg) {
-					return
+			case msg, ok := <-updates:
+				if !ok || !send(msg) {
+					return // !ok: we fell behind; the app reconnects and starts again from a full snapshot
 				}
 			}
 		}
