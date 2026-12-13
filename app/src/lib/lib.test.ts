@@ -8,6 +8,7 @@ import { buildSections, compareMatches } from './sections.ts';
 import { splitScore, statusLine } from './format.ts';
 import { parseUpdate } from './protocol.ts';
 import { toggled } from './favourites.ts';
+import { matchesQuery } from './search.ts';
 
 function m(id: string, over: Partial<Match> = {}): Match {
   return {
@@ -78,6 +79,13 @@ test('toggled adds a name, then removes it', () => {
   const once = toggled(new Set(), 'Chelsea');
   assert.ok(once.has('Chelsea'));
   assert.equal(toggled(once, 'Chelsea').size, 0);
+});
+
+test('search ignores case and accents, and needs every word', () => {
+  const team = (name: string, abbr = '') => ({ name, abbr, score: '', winner: false });
+  const derby = m('x', { league: 'Spanish LALIGA', teams: [team('Atlético de Madrid', 'ATM'), team('Real Madrid', 'RMA')] });
+  for (const q of ['atletico', 'REAL madrid', 'laliga rma', '  ']) assert.ok(matchesQuery(derby, q), q);
+  for (const q of ['barcelona', 'real betis']) assert.ok(!matchesQuery(derby, q), q);
 });
 
 test('splitScore', () => {

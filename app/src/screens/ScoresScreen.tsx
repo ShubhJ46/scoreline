@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { SectionList, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import Constants from 'expo-constants';
 import { MatchCard } from '../components/MatchCard';
 import { ShowMoreButton } from '../components/ShowMoreButton';
@@ -7,8 +7,9 @@ import { SportTabs } from '../components/SportTabs';
 import { SERVER_URL } from '../config';
 import { useFavourites } from '../hooks/useFavourites';
 import { useMatches } from '../hooks/useMatches';
+import { matchesQuery } from '../lib/search';
 import { buildSections, PAGE_SIZE, type MatchSection } from '../lib/sections';
-import { colors, font, space } from '../theme';
+import { colors, font, radius, space } from '../theme';
 import type { MatchState, Sport } from '../types';
 
 type SectionKey = `${Sport}:${MatchState}`;
@@ -20,11 +21,15 @@ export function ScoresScreen() {
   const [sport, setSport] = useState<Sport>('cricket');
   // Remembered per sport, so switching tabs and back keeps what you expanded.
   const [expanded, setExpanded] = useState<ReadonlySet<SectionKey>>(new Set());
+  const [query, setQuery] = useState('');
+  const searching = query.trim() !== '';
 
-  const sections = useMemo(
-    () => buildSections(matches[sport], (state) => expanded.has(`${sport}:${state}`), favourites),
-    [matches, sport, expanded, favourites],
-  );
+  // A search looks across both sports and shows every result, so a team is found whichever tab is open.
+  const sections = useMemo(() => {
+    if (!searching) return buildSections(matches[sport], (state) => expanded.has(`${sport}:${state}`), favourites);
+    const found = [...matches.cricket, ...matches.football].filter((m) => matchesQuery(m, query));
+    return buildSections(found, () => true, favourites);
+  }, [matches, sport, expanded, favourites, query, searching]);
 
   const toggle = useCallback(
     (state: MatchState) =>
@@ -47,10 +52,28 @@ export function ScoresScreen() {
           {connected ? 'live' : 'reconnecting…'}
         </Text>
       </View>
-      <SportTabs selected={sport} onSelect={setSport} />
+      <View style={styles.search}>
+        <TextInput
+          style={styles.searchInput}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search teams or leagues"
+          placeholderTextColor={colors.textMuted}
+          autoCorrect={false}
+          returnKeyType="search"
+          accessibilityLabel="Search teams or leagues"
+        />
+        {query ? (
+          <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
+            <Text style={styles.clear}>✕</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {searching ? null : <SportTabs selected={sport} onSelect={setSport} />}
       <SectionList<MatchSection['data'][number], MatchSection>
         sections={sections}
         keyExtractor={(m) => m.id}
+        keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
           <MatchCard match={item} favourites={favourites} onToggleFavourite={toggleFavourite} />
         )}
@@ -60,14 +83,16 @@ export function ScoresScreen() {
           </Text>
         )}
         renderSectionFooter={({ section }) =>
-          section.total > PAGE_SIZE ? (
+          !searching && section.total > PAGE_SIZE ? (
             <ShowMoreButton expanded={section.expanded} total={section.total} onPress={() => toggle(section.state)} />
           ) : null
         }
         stickySectionHeadersEnabled={false}
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
-          <Text style={styles.empty}>{connected ? 'No matches right now.' : `Can't reach ${SERVER_URL}`}</Text>
+          <Text style={styles.empty}>
+            {!connected ? `Can't reach ${SERVER_URL}` : searching ? `Nothing matches "${query.trim()}".` : 'No matches right now.'}
+          </Text>
         }
       />
     </View>
@@ -94,6 +119,17 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
     marginHorizontal: space.lg,
   },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: space.lg,
+    marginBottom: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  searchInput: { flex: 1, paddingVertical: space.sm, fontSize: font.body, color: colors.text },
+  clear: { fontSize: font.body, color: colors.textMuted },
   listContent: { paddingBottom: space.xl },
   empty: { textAlign: 'center', marginTop: 48, color: colors.textMuted, paddingHorizontal: space.xl },
 });
