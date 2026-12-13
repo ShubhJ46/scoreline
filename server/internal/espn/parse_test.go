@@ -110,3 +110,16 @@ func TestRunRate(t *testing.T) {
 		}
 	}
 }
+
+func TestSmallLogo(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://a.espncdn.com/i/teamlogos/countries/500/usa.png": "https://a.espncdn.com/combiner/i?h=64&img=%2Fi%2Fteamlogos%2Fcountries%2F500%2Fusa.png&w=64",
+		"":                                "",
+		"https://example.com/logo.png":    "https://example.com/logo.png",
+		"https://a.espncdn.com/x.png?w=1": "https://a.espncdn.com/x.png?w=1",
+	} {
+		if got := smallLogo(in); got != want {
+			t.Errorf("smallLogo(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

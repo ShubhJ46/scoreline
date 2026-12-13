@@ -3,6 +3,7 @@ package espn
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -107,7 +108,7 @@ func normalize(sport match.Sport, league, leagueCode string, e event) match.Matc
 func teams(sport match.Sport, cs []competitor) []match.Team {
 	out := make([]match.Team, 0, len(cs))
 	for _, c := range cs {
-		t := match.Team{Name: c.DisplayName, Abbr: c.Abbreviation, Logo: c.Logo, Score: c.Score, Winner: c.Winner}
+		t := match.Team{Name: c.DisplayName, Abbr: c.Abbreviation, Logo: smallLogo(c.Logo), Score: c.Score, Winner: c.Winner}
 		if sport == match.Football && c.HomeAway == "home" {
 			out = append([]match.Team{t}, out...)
 		} else {
@@ -125,4 +126,18 @@ func battingTeam(e event) string {
 		}
 	}
 	return ""
+}
+
+// logoSize is the logo edge in pixels: the app draws logos at 20 dp, about 60 px on a phone.
+const logoSize = "64"
+
+// smallLogo points an ESPN logo at ESPN's image resizer. The originals are 500x500 (about 1 MB each once
+// decoded), and a long list of them costs the app hundreds of MB; at 64x64 each is ~1.7 KB to download.
+// Logos from anywhere else are returned unchanged.
+func smallLogo(logo string) string {
+	u, err := url.Parse(logo)
+	if err != nil || u.Host != "a.espncdn.com" || u.RawQuery != "" {
+		return logo
+	}
+	return "https://a.espncdn.com/combiner/i?" + url.Values{"img": {u.Path}, "w": {logoSize}, "h": {logoSize}}.Encode()
 }
