@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"sync"
 	"time"
 
@@ -24,6 +26,8 @@ const (
 	eventLimit = "300"
 	// Yesterday's results and tomorrow's fixtures rarely change, so they are refreshed far less often than today.
 	adjacentDayTTL = 10 * time.Minute
+	// After a failed adjacent-day fetch, wait this long before trying again rather than retrying every poll.
+	adjacentDayRetry = time.Minute
 )
 
 // ESPN names football "soccer".
@@ -47,8 +51,8 @@ type dayKey struct {
 }
 
 type cachedDay struct {
-	matches []match.Match
-	fetched time.Time
+	matches []match.Match // last good copy; nil if never fetched
+	expires time.Time
 }
 
 func NewClient(log *slog.Logger) *Client {
@@ -72,9 +76,20 @@ func (c *Client) Fetch(ctx context.Context, sport match.Sport) ([]match.Match, e
 	adjacent := []string{now.AddDate(0, 0, -1).Format("20060102"), now.AddDate(0, 0, 1).Format("20060102")}
 	c.forgetOtherDays(sport, adjacent)
 
+	// A match can appear on two days' lists (multi-day cricket). The first copy wins, so today's fresh data
+	// beats a cached day, and the order is deterministic for the hub's change check.
 	out := current
+	seen := make(map[string]bool, len(out))
+	for _, m := range out {
+		seen[m.ID] = true
+	}
 	for _, date := range adjacent {
-		out = appendUnseen(out, c.adjacentDay(ctx, sport, date))
+		for _, m := range c.adjacentDay(ctx, sport, date) {
+			if !seen[m.ID] {
+				seen[m.ID] = true
+				out = append(out, m)
+			}
+		}
 	}
 	return out, nil
 }
@@ -82,54 +97,41 @@ func (c *Client) Fetch(ctx context.Context, sport match.Sport) ([]match.Match, e
 func (c *Client) adjacentDay(ctx context.Context, sport match.Sport, date string) []match.Match {
 	key := dayKey{sport, date}
 	c.mu.Lock()
-	cached, ok := c.cache[key]
+	cached := c.cache[key]
 	c.mu.Unlock()
-	if ok && c.now().Sub(cached.fetched) < adjacentDayTTL {
+	now := c.now()
+	if now.Before(cached.expires) {
 		return cached.matches
 	}
-	ms, err := c.fetchDay(ctx, sport, date)
-	if err != nil {
-		c.log.Warn("espn: day fetch failed, using cached copy", "sport", sport, "date", date, "cached", ok, "err", err)
-		return cached.matches
+	if ms, err := c.fetchDay(ctx, sport, date); err != nil {
+		c.log.Warn("espn: day fetch failed, keeping last good copy", "sport", sport, "date", date,
+			"have_copy", cached.matches != nil, "err", err)
+		cached.expires = now.Add(adjacentDayRetry)
+	} else {
+		cached = cachedDay{ms, now.Add(adjacentDayTTL)}
 	}
 	c.mu.Lock()
-	c.cache[key] = cachedDay{ms, c.now()}
+	c.cache[key] = cached
 	c.mu.Unlock()
-	return ms
+	return cached.matches
 }
 
-// forgetOtherDays drops cached days that have left the window, so the cache stays at two days per sport.
+// forgetOtherDays drops cached days that have left the window, so the cache stays small.
 func (c *Client) forgetOtherDays(sport match.Sport, keep []string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for key := range c.cache {
-		if key.sport == sport && key.date != keep[0] && key.date != keep[1] {
-			delete(c.cache, key)
-		}
-	}
-}
-
-// appendUnseen appends the matches in more whose IDs dst doesn't have. The first copy wins, so today's
-// fresh data beats a cached adjacent day, and the result order is deterministic for the hub's change check.
-func appendUnseen(dst, more []match.Match) []match.Match {
-	seen := make(map[string]bool, len(dst))
-	for _, m := range dst {
-		seen[m.ID] = true
-	}
-	for _, m := range more {
-		if !seen[m.ID] {
-			seen[m.ID] = true
-			dst = append(dst, m)
-		}
-	}
-	return dst
+	maps.DeleteFunc(c.cache, func(k dayKey, _ cachedDay) bool {
+		return k.sport == sport && !slices.Contains(keep, k.date)
+	})
 }
 
 // fetchDay gets one day's scoreboard; date is YYYYMMDD, or "" for ESPN's current day.
 func (c *Client) fetchDay(ctx context.Context, sport match.Sport, date string) ([]match.Match, error) {
 	q := url.Values{"sport": {sportParam[sport]}, "lang": {"en"}, "region": {"in"}, "limit": {eventLimit}}
+	day := "current"
 	if date != "" {
 		q.Set("dates", date)
+		day = date
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"?"+q.Encode(), nil)
 	if err != nil {
@@ -141,11 +143,11 @@ func (c *Client) fetchDay(ctx context.Context, sport match.Sport, date string) (
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("espn %s %s: HTTP %d", sport, date, resp.StatusCode)
+		return nil, fmt.Errorf("espn %s %s: HTTP %d", sport, day, resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
 	if err != nil {
-		return nil, fmt.Errorf("espn %s %s: %w", sport, date, err)
+		return nil, fmt.Errorf("espn %s %s: %w", sport, day, err)
 	}
 	return Parse(sport, body)
 }

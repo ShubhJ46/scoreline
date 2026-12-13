@@ -9,7 +9,8 @@ import (
 	"github.com/ShubhJ46/scoreline/server/internal/match"
 )
 
-// Source is anything that can list a sport's current matches (ESPN today; a keyed API as a fallback later).
+// Source lists a sport's matches around today: yesterday's results, today's (live) matches and tomorrow's
+// fixtures. ESPN today; a keyed API as a fallback later.
 type Source interface {
 	Fetch(ctx context.Context, sport match.Sport) ([]match.Match, error)
 }

@@ -3,7 +3,6 @@ package poller
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"testing"
 
@@ -44,7 +43,7 @@ func TestRunPublishesFetchedMatches(t *testing.T) {
 	want := []match.Match{{ID: "42", State: match.Live}}
 	pub := &stopAfterPublish{stop: cancel}
 
-	Run(ctx, fakeSource{want}, pub, match.Cricket, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	Run(ctx, fakeSource{want}, pub, match.Cricket, slog.New(slog.DiscardHandler))
 
 	if len(pub.got) != 1 || pub.got[0].ID != "42" {
 		t.Fatalf("published %+v, want %+v", pub.got, want)
