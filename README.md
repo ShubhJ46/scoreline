@@ -35,7 +35,9 @@ server/                         Go 1.27, one dependency (coder/websocket)
   internal/espn/                ESPN adapter: fetch, parse, cricket state fixes
   internal/poller/              adaptive polling loop over any Source
   internal/hub/                 publish/subscribe of the latest list per sport
-  internal/api/                 GET /ws (stream) and GET /matches?sport= (JSON, for debugging)
+  internal/api/                 GET /ws (stream), GET /status (freshness), GET /matches?sport= (debugging)
+  internal/check/               invariants the data must satisfy, shared by tests and cmd/smoke
+  cmd/smoke/                    end-to-end check of ESPN's feed or a running server
 
 app/                            Expo SDK 58, TypeScript
   App.tsx                       root
@@ -66,6 +68,23 @@ same machine as the Expo dev server; for a deployed server, set `EXPO_PUBLIC_SER
 cd server && go vet ./... && go test -race ./...
 cd app && npm run typecheck && npm run lint && npm test
 ```
+
+CI runs both on every push (`.github/workflows/ci.yml`).
+
+## Is it working?
+
+Unit tests can't see the real world, so `cmd/smoke` checks it, using the same invariants as the tests
+(`internal/check`: unique ids, two named teams, a status, live matches have scores, no empty sport...).
+
+```sh
+cd server
+go run ./cmd/smoke -espn                         # ESPN's feed still parses into healthy data
+go run ./cmd/smoke -server http://localhost:8080 # a running server: /status, WebSocket, compression, data
+```
+
+`GET /status` reports each sport's match count and the age of its last successful poll, with HTTP 503 when a
+sport has no data or none newer than 11 minutes. `.github/workflows/live.yml` runs the smoke checks every 6 hours,
+against ESPN and, if the repository variable `SCORELINE_URL` is set, against the deployed server.
 
 ## License
 

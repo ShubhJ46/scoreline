@@ -1,0 +1,29 @@
+# Live checks against the real world, which unit tests can't see: does ESPN's feed still parse into healthy data,
+# and is the deployed server up and serving it? Fails (and GitHub emails you) when either breaks.
+#
+# To check the deployed server too, set a repository variable SCORELINE_URL (Settings > Secrets and variables >
+# Actions > Variables), e.g. https://scoreline-xyz.koyeb.app.
+name: Live checks
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # every 6 hours
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: ESPN feed
+        run: go run ./cmd/smoke -espn
+      - name: Deployed server
+        if: vars.SCORELINE_URL != ''
+        run: go run ./cmd/smoke -server "${{ vars.SCORELINE_URL }}"

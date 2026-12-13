@@ -18,7 +18,7 @@ import (
 func TestStreamSendsSnapshotThenUpdates(t *testing.T) {
 	h := hub.New()
 	h.Publish(match.Cricket, []match.Match{{ID: "1", Status: "before"}})
-	srv := httptest.NewServer(NewHandler(h))
+	srv := httptest.NewServer(NewHandler(h, time.Minute))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -58,7 +58,7 @@ func TestStreamSendsSnapshotThenUpdates(t *testing.T) {
 func TestLatestMatches(t *testing.T) {
 	h := hub.New()
 	h.Publish(match.Football, []match.Match{{ID: "7"}})
-	srv := httptest.NewServer(NewHandler(h))
+	srv := httptest.NewServer(NewHandler(h, time.Minute))
 	defer srv.Close()
 
 	for query, want := range map[string]int{"football": http.StatusOK, "cricket": http.StatusNotFound, "chess": http.StatusNotFound} {
@@ -70,5 +70,35 @@ func TestLatestMatches(t *testing.T) {
 		if resp.StatusCode != want {
 			t.Errorf("sport=%s: HTTP %d, want %d", query, resp.StatusCode, want)
 		}
+	}
+}
+
+func TestStatus(t *testing.T) {
+	h := hub.New()
+	srv := httptest.NewServer(NewHandler(h, time.Minute))
+	defer srv.Close()
+
+	get := func() (int, Status) {
+		t.Helper()
+		resp, err := http.Get(srv.URL + "/status")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var s Status
+		if err := json.NewDecoder(resp.Body).Decode(&s); err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode, s
+	}
+
+	h.Publish(match.Cricket, []match.Match{{ID: "1"}})
+	if code, s := get(); code != http.StatusServiceUnavailable || s.OK {
+		t.Fatalf("football never polled: got %d %+v, want 503", code, s)
+	}
+	h.Publish(match.Football, []match.Match{{ID: "2"}, {ID: "3"}})
+	code, s := get()
+	if code != http.StatusOK || !s.OK || s.Sports[match.Football].Matches != 2 {
+		t.Fatalf("both polled: got %d %+v", code, s)
 	}
 }

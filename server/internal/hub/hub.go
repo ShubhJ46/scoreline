@@ -7,7 +7,9 @@ package hub
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"sync"
+	"time"
 
 	"github.com/ShubhJ46/scoreline/server/internal/match"
 )
@@ -26,11 +28,18 @@ const subscriberBuffer = 4
 type Hub struct {
 	mu     sync.RWMutex
 	latest map[match.Sport][]byte
+	polls  map[match.Sport]Poll
 	subs   map[chan []byte]struct{}
 }
 
+// Poll describes the last successful poll of a sport, changed or not. It is what /status reports.
+type Poll struct {
+	Matches int       `json:"matches"`
+	At      time.Time `json:"at"`
+}
+
 func New() *Hub {
-	return &Hub{latest: map[match.Sport][]byte{}, subs: map[chan []byte]struct{}{}}
+	return &Hub{latest: map[match.Sport][]byte{}, polls: map[match.Sport]Poll{}, subs: map[chan []byte]struct{}{}}
 }
 
 // Publish stores the list for sport and sends it to every subscriber, unless it equals the last one.
@@ -43,6 +52,7 @@ func (h *Hub) Publish(sport match.Sport, matches []match.Match) bool {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.polls[sport] = Poll{Matches: len(matches), At: time.Now()}
 	if bytes.Equal(h.latest[sport], msg) {
 		return false
 	}
@@ -73,6 +83,13 @@ func (h *Hub) Subscribe() (updates <-chan []byte, snapshot [][]byte, unsubscribe
 		delete(h.subs, c)
 		h.mu.Unlock()
 	}
+}
+
+// LastPolls returns the last successful poll of each sport that has had one.
+func (h *Hub) LastPolls() map[match.Sport]Poll {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return maps.Clone(h.polls)
 }
 
 // Latest returns the last published update for sport.

@@ -3,6 +3,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -18,10 +19,12 @@ const writeTimeout = 10 * time.Second
 //
 //	GET /ws                     snapshot of every sport, then each update as it happens
 //	GET /matches?sport=cricket  latest list for one sport (curl-friendly)
-func NewHandler(h *hub.Hub) http.Handler {
+//	GET /status                 data freshness per sport; 503 when a sport has none or it is older than staleAfter
+func NewHandler(h *hub.Hub, staleAfter time.Duration) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ws", streamUpdates(h))
 	mux.HandleFunc("GET /matches", latestMatches(h))
+	mux.HandleFunc("GET /status", status(h, staleAfter))
 	return mux
 }
 
@@ -65,6 +68,41 @@ func streamUpdates(h *hub.Hub) http.HandlerFunc {
 				}
 			}
 		}
+	}
+}
+
+// Status is the /status response body.
+type Status struct {
+	OK     bool                       `json:"ok"`
+	Sports map[match.Sport]SportState `json:"sports"`
+}
+
+type SportState struct {
+	hub.Poll
+	AgeSeconds int  `json:"age_seconds"`
+	Fresh      bool `json:"fresh"`
+}
+
+// status reports whether every sport has recent data. It is for monitoring and cmd/smoke, not for the host's
+// liveness check: when ESPN is down the server is healthy but stale, and restarting it would not help.
+func status(h *hub.Hub, staleAfter time.Duration) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		polls := h.LastPolls()
+		s := Status{OK: true, Sports: map[match.Sport]SportState{}}
+		for _, sport := range match.Sports {
+			p, ok := polls[sport]
+			age := time.Since(p.At)
+			fresh := ok && age < staleAfter
+			s.OK = s.OK && fresh
+			if ok {
+				s.Sports[sport] = SportState{Poll: p, AgeSeconds: int(age.Seconds()), Fresh: fresh}
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if !s.OK {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+		json.NewEncoder(w).Encode(s)
 	}
 }
 

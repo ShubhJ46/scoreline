@@ -30,6 +30,10 @@ func main() {
 	}
 }
 
+// staleAfter: a sport with no successful poll for this long is reported unhealthy by /status
+// (two missed idle polls, plus slack).
+const staleAfter = 2*poller.IdleInterval + time.Minute
+
 func run(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -42,7 +46,7 @@ func run(log *slog.Logger) error {
 
 	srv := &http.Server{
 		Addr:              ":" + cmp.Or(os.Getenv("PORT"), "8080"),
-		Handler:           api.NewHandler(h),
+		Handler:           api.NewHandler(h, staleAfter),
 		ReadHeaderTimeout: 10 * time.Second,
 		BaseContext:       func(net.Listener) context.Context { return ctx }, // shutdown also ends WebSocket streams
 	}
