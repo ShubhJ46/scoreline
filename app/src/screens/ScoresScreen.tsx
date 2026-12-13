@@ -29,7 +29,7 @@ export function ScoresScreen() {
     () =>
       q
         ? searchSection(Object.values(matches).flat(), q, favourites)
-        : buildSections(matches[sport], (state) => expanded.has(`${sport}:${state}`), { favourites }),
+        : buildSections(matches[sport], (state) => expanded.has(`${sport}:${state}`), favourites),
     [matches, sport, expanded, favourites, q],
   );
 

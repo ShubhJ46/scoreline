@@ -60,10 +60,10 @@ test('sections: Live, Upcoming, Results; empty ones dropped; results newest firs
 
 test('collapsed sections show a page; expanded show everything', () => {
   const ms = Array.from({ length: 12 }, (_, i) => m(String(i).padStart(2, '0')));
-  const [collapsed] = buildSections(ms, () => false, { pageSize: 5 });
+  const [collapsed] = buildSections(ms, () => false);
   assert.equal(collapsed.data.length, 5);
   assert.equal(collapsed.total, 12);
-  const [expanded] = buildSections(ms, () => true, { pageSize: 5 });
+  const [expanded] = buildSections(ms, () => true);
   assert.equal(expanded.data.length, 12);
 });
 
@@ -75,7 +75,7 @@ test('favourite teams and leagues come first, exact names only', () => {
     m('epl', { league: 'English Premier League' }),
   ];
   const favs = new Set(['Barcelona', 'English Premier League']);
-  assert.deepEqual(buildSections(ms, () => true, { favourites: favs })[0].data.map((x) => x.id), ['barca', 'epl', 'top', 'sc']);
+  assert.deepEqual(buildSections(ms, () => true, favs)[0].data.map((x) => x.id), ['barca', 'epl', 'top', 'sc']);
 });
 
 test('toggled adds a name, then removes it', () => {
