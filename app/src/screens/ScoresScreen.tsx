@@ -10,7 +10,7 @@ import { useMatches } from '../hooks/useMatches';
 import { searchRank } from '../lib/search';
 import { buildSections, PAGE_SIZE, type MatchSection } from '../lib/sections';
 import { colors, font, radius, space } from '../theme';
-import type { MatchState, Sport } from '../types';
+import type { Match, MatchState, Sport } from '../types';
 
 type SectionKey = `${Sport}:${MatchState}`;
 
@@ -22,19 +22,23 @@ export function ScoresScreen() {
   // Remembered per sport, so switching tabs and back keeps what you expanded.
   const [expanded, setExpanded] = useState<ReadonlySet<SectionKey>>(new Set());
   const [query, setQuery] = useState('');
-  const searching = query.trim() !== '';
+  const q = query.trim();
+  const searching = q !== '';
 
   // A search looks across both sports and shows every result, so a team is found whichever tab is open.
   const sections = useMemo(() => {
-    if (!searching) return buildSections(matches[sport], (state) => expanded.has(`${sport}:${state}`), favourites);
-    const rank = new Map<string, number>();
-    const found = [...matches.cricket, ...matches.football].filter((m) => {
-      const r = searchRank(m, query);
-      if (r !== undefined) rank.set(m.id, r);
-      return r !== undefined;
+    if (!q) return buildSections(matches[sport], (state) => expanded.has(`${sport}:${state}`), { favourites });
+    const rank = new Map<Match, number>();
+    for (const m of Object.values(matches).flat()) {
+      const r = searchRank(m, q);
+      if (r !== undefined) rank.set(m, r);
+    }
+    return buildSections([...rank.keys()], () => false, {
+      favourites,
+      relevance: (m) => rank.get(m) ?? 0,
+      pageSize: Infinity,
     });
-    return buildSections(found, () => true, favourites, (m) => rank.get(m.id)!);
-  }, [matches, sport, expanded, favourites, query, searching]);
+  }, [matches, sport, expanded, favourites, q]);
 
   const toggle = useCallback(
     (state: MatchState) =>
@@ -88,7 +92,8 @@ export function ScoresScreen() {
           </Text>
         )}
         renderSectionFooter={({ section }) =>
-          !searching && section.total > PAGE_SIZE ? (
+          // Only a paged section gets the button; search results aren't paged.
+          section.total > PAGE_SIZE && (section.expanded || section.data.length < section.total) ? (
             <ShowMoreButton expanded={section.expanded} total={section.total} onPress={() => toggle(section.state)} />
           ) : null
         }
@@ -96,7 +101,7 @@ export function ScoresScreen() {
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           <Text style={styles.empty}>
-            {!connected ? `Can't reach ${SERVER_URL}` : searching ? `Nothing matches "${query.trim()}".` : 'No matches right now.'}
+            {!connected ? `Can't reach ${SERVER_URL}` : searching ? `Nothing matches "${q}".` : 'No matches right now.'}
           </Text>
         }
       />

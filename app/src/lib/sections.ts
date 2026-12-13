@@ -27,25 +27,32 @@ export function compareMatches(a: Match, b: Match, newestFirst = false): number 
   return a.priority - b.priority || (newestFirst ? -byTime : byTime) || a.id.localeCompare(b.id);
 }
 
+type SectionOptions = {
+  favourites?: Favourites;
+  /** A search's rank for each match, lower first. */
+  relevance?: (m: Match) => number;
+  /** Matches a collapsed section shows; Infinity turns paging off. */
+  pageSize?: number;
+};
+
 /**
- * Groups matches into Live / Upcoming / Results and cuts collapsed ones to PAGE_SIZE. Each is sorted by
- * relevance (a search's rank, lower first) if given, then favourites, then compareMatches.
+ * Groups matches into Live / Upcoming / Results and cuts collapsed ones to pageSize. Each is sorted by
+ * relevance, then favourites first, then compareMatches.
  */
 export function buildSections(
   matches: Match[],
   isExpanded: (state: MatchState) => boolean,
-  favourites: Favourites = new Set(),
-  relevance: (m: Match) => number = () => 0,
-  pageSize = PAGE_SIZE,
+  { favourites = new Set(), relevance = () => 0, pageSize = PAGE_SIZE }: SectionOptions = {},
 ): MatchSection[] {
-  // Each match's sort key, computed once rather than in every comparison. Non-favourites add 0.5, so
-  // relevance always wins and favourites break its ties.
-  const key = new Map(matches.map((m) => [m.id, relevance(m) + (isFavourite(m, favourites) ? 0 : 0.5)]));
-  const byKey = (a: Match, b: Match) => key.get(a.id)! - key.get(b.id)!;
+  // Computed once per match rather than in every comparison.
+  const rel = new Map(matches.map((m) => [m.id, relevance(m)]));
+  const fav = new Map(matches.map((m) => [m.id, isFavourite(m, favourites)]));
+  const byRelevance = (a: Match, b: Match) => rel.get(a.id)! - rel.get(b.id)!;
+  const favFirst = (a: Match, b: Match) => Number(fav.get(b.id)) - Number(fav.get(a.id));
   return LAYOUT.map(({ state, title, newestFirst }) => {
     const all = matches
       .filter((m) => m.state === state)
-      .sort((a, b) => byKey(a, b) || compareMatches(a, b, newestFirst));
+      .sort((a, b) => byRelevance(a, b) || favFirst(a, b) || compareMatches(a, b, newestFirst));
     const expanded = isExpanded(state);
     return { state, title, total: all.length, expanded, data: expanded ? all : all.slice(0, pageSize) };
   }).filter((s) => s.total > 0);

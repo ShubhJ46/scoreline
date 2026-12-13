@@ -14,7 +14,7 @@ function fold(s: string): string {
  */
 export function searchRank(match: Match, query: string): number | undefined {
   const q = fold(query).trim();
-  const words = q.split(/\s+/).filter(Boolean);
+  const words = q.split(/\s+/);
   const names = match.teams.map((t) => fold(t.name));
   const all = [fold(match.league), ...names, ...match.teams.map((t) => fold(t.abbr))].join(' ');
   if (!words.every((w) => all.includes(w))) return undefined;
