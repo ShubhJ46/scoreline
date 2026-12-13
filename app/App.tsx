@@ -43,17 +43,26 @@ function useMatches() {
 function sections(matches: Match[]) {
   const by = (state: Match['state']) => matches.filter((m) => m.state === state);
   const time = (m: Match) => Date.parse(m.start);
+  // Important matches first (India, IPL, FIFA, UCL...: see priority() in server/espn.go), then by time.
+  const order = (dir: 1 | -1) => (a: Match, b: Match) => a.priority - b.priority || dir * (time(a) - time(b));
   return [
-    { title: 'Live', data: by('in') },
-    { title: 'Upcoming', data: by('pre').sort((a, b) => time(a) - time(b)) },
-    { title: 'Results', data: by('post').sort((a, b) => time(b) - time(a)) },
+    { title: 'Live', data: by('in').sort(order(1)) },
+    { title: 'Upcoming', data: by('pre').sort(order(1)) },
+    { title: 'Results', data: by('post').sort(order(-1)) },
   ].filter((s) => s.data.length > 0);
+}
+
+// "52/4 (9.4/20 ov, target 189)" -> ["52/4", "9.4/20 ov, target 189"], so long cricket scores don't squeeze the name.
+function splitScore(score: string): [string, string] {
+  const i = score.lastIndexOf(' (');
+  return i < 0 ? [score, ''] : [score.slice(0, i), score.slice(i + 2, -1)];
 }
 
 function MatchRow({ m }: { m: Match }) {
   const live = m.state === 'in';
+  // A start time already past means a delay: ESPN's text ("Starts at 09:30 local time") says more than the clock.
   const when =
-    m.state === 'pre'
+    m.state === 'pre' && Date.parse(m.start) > Date.now()
       ? new Date(m.start).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })
       : m.status;
   return (
@@ -66,15 +75,21 @@ function MatchRow({ m }: { m: Match }) {
       <Text style={styles.league} numberOfLines={1}>
         {m.league}
       </Text>
-      {m.teams.map((t) => (
-        <View key={t.name} style={styles.teamRow}>
-          {t.logo ? <Image source={{ uri: t.logo }} style={styles.logo} /> : <View style={styles.logo} />}
-          <Text style={[styles.team, t.winner && styles.bold]} numberOfLines={1}>
-            {t.name}
-          </Text>
-          <Text style={[styles.score, t.winner && styles.bold]}>{t.score}</Text>
-        </View>
-      ))}
+      {m.teams.map((t) => {
+        const [score, detail] = splitScore(t.score);
+        return (
+          <View key={t.name} style={styles.teamRow}>
+            {t.logo ? <Image source={{ uri: t.logo }} style={styles.logo} /> : <View style={styles.logo} />}
+            <Text style={[styles.team, t.winner && styles.bold]} numberOfLines={1}>
+              {t.name}
+            </Text>
+            <View style={styles.scoreCol}>
+              <Text style={[styles.score, t.winner && styles.bold]}>{score}</Text>
+              {detail ? <Text style={styles.scoreDetail}>{detail}</Text> : null}
+            </View>
+          </View>
+        );
+      })}
       <Text style={[styles.status, live && styles.live]} numberOfLines={2}>
         {live ? '● ' : ''}
         {when}
@@ -141,7 +156,9 @@ const styles = StyleSheet.create({
   teamRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   logo: { width: 20, height: 20 },
   team: { flex: 1, fontSize: 15 },
+  scoreCol: { alignItems: 'flex-end', maxWidth: '50%' },
   score: { fontSize: 15, fontVariant: ['tabular-nums'] },
+  scoreDetail: { fontSize: 11, color: '#71717a', textAlign: 'right' },
   bold: { fontWeight: '700' },
   status: { fontSize: 12, color: '#52525b' },
   live: { color: '#dc2626' },

@@ -17,6 +17,7 @@ export type Match = {
   state: 'pre' | 'in' | 'post';
   status: string;
   start: string; // ISO time
+  priority: number; // 0 shows first within a section
   teams: Team[];
   link?: string;
 };
