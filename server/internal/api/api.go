@@ -78,8 +78,8 @@ type Status struct {
 }
 
 type SportState struct {
-	hub.Poll
-	AgeSeconds int  `json:"age_seconds"`
+	Matches    int  `json:"matches"`
+	AgeSeconds int  `json:"age_seconds"` // since the last successful poll
 	Fresh      bool `json:"fresh"`
 }
 
@@ -91,12 +91,14 @@ func status(h *hub.Hub, staleAfter time.Duration) http.HandlerFunc {
 		s := Status{OK: true, Sports: map[match.Sport]SportState{}}
 		for _, sport := range match.Sports {
 			p, ok := polls[sport]
-			age := time.Since(p.At)
-			fresh := ok && age < staleAfter
-			s.OK = s.OK && fresh
-			if ok {
-				s.Sports[sport] = SportState{Poll: p, AgeSeconds: int(age.Seconds()), Fresh: fresh}
+			if !ok {
+				s.OK = false
+				continue
 			}
+			age := time.Since(p.At)
+			fresh := age < staleAfter
+			s.OK = s.OK && fresh
+			s.Sports[sport] = SportState{Matches: p.Matches, AgeSeconds: int(age.Seconds()), Fresh: fresh}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		if !s.OK {

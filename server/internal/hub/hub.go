@@ -32,10 +32,10 @@ type Hub struct {
 	subs   map[chan []byte]struct{}
 }
 
-// Poll describes the last successful poll of a sport, changed or not. It is what /status reports.
+// Poll describes the last successful poll of a sport, changed or not.
 type Poll struct {
-	Matches int       `json:"matches"`
-	At      time.Time `json:"at"`
+	Matches int
+	At      time.Time
 }
 
 func New() *Hub {

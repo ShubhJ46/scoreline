@@ -20,7 +20,7 @@ func fixCricket(m *match.Match, eventSummary, longSummary, batting string) {
 	switch {
 	case eventSummary == "Result":
 		m.State = match.Finished
-	case !anyScore(m.Teams):
+	case !match.AnyScore(m.Teams):
 		m.State = match.Scheduled // toss may be done, but no ball bowled
 	case strings.Contains(longSummary, "won the toss"):
 		if s := battingStatus(m.Teams, batting); s != "" {
@@ -28,15 +28,6 @@ func fixCricket(m *match.Match, eventSummary, longSummary, batting string) {
 		}
 	}
 	// Otherwise ESPN's status is already useful: "PAK-WMN U19 require 137 runs".
-}
-
-func anyScore(teams []match.Team) bool {
-	for _, t := range teams {
-		if t.Score != "" {
-			return true
-		}
-	}
-	return false
 }
 
 // battingStatus returns "India batting · RR 7.05", or "" if the batting side is unknown.

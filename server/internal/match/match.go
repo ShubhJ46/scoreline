@@ -49,6 +49,16 @@ type Team struct {
 	Winner bool   `json:"winner"`
 }
 
+// AnyScore reports whether any team has a score, i.e. play has started.
+func AnyScore(teams []Team) bool {
+	for _, t := range teams {
+		if t.Score != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // AnyLive reports whether any match is in progress.
 func AnyLive(ms []Match) bool {
 	for _, m := range ms {

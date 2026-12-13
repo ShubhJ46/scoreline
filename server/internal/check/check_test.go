@@ -70,6 +70,10 @@ func TestCatchesBrokenData(t *testing.T) {
 	ft := match.Match{ID: "2", Sport: match.Football, State: match.Finished, Status: "FT", Start: time.Now(),
 		Teams: []match.Team{{Name: "Arsenal", Score: "1"}, {Name: "Chelsea"}}}
 	if p := Matches(match.Football, []match.Match{ft}); p == nil {
-		t.Error("finished football match missing a score: not caught")
+		t.Error("football match with one score: not caught")
+	}
+	ft.Status, ft.Teams[0].Score = "Postponed", "" // no scores at all is a match that wasn't played
+	if p := Matches(match.Football, []match.Match{ft}); p != nil {
+		t.Errorf("postponed football match flagged: %v", p)
 	}
 }

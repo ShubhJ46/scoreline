@@ -2,11 +2,14 @@ package match
 
 import "strings"
 
+// MaxPriority is the lowest-importance value Rank returns.
+const MaxPriority = 3
+
 // Rank returns m's priority, 0 being most important. It encodes which matches the app shows first:
 //
 //	cricket:  India (any India side) > IPL > other internationals > rest
 //	football: FIFA competitions (World Cup, qualifiers, youth cups, friendlies) > UCL, Premier League, LaLiga > rest
-func Rank(m Match) int {
+func Rank(m Match) int { // result is in [0, MaxPriority]
 	if m.Sport == Football {
 		return rankFootball(m.LeagueCode)
 	}
@@ -39,7 +42,7 @@ func rankCricket(m Match) int {
 	case m.International:
 		return 2
 	default:
-		return 3
+		return MaxPriority
 	}
 }
 

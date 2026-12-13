@@ -10,7 +10,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -21,7 +20,6 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/ShubhJ46/scoreline/server/internal/api"
 	"github.com/ShubhJ46/scoreline/server/internal/check"
 	"github.com/ShubhJ46/scoreline/server/internal/espn"
 	"github.com/ShubhJ46/scoreline/server/internal/hub"
@@ -160,13 +158,9 @@ func statusOnce(ctx context.Context, base string) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
-	var s api.Status
-	if err := json.NewDecoder(resp.Body).Decode(&s); err != nil {
-		return fmt.Errorf("HTTP %d, unreadable body: %w", resp.StatusCode, err)
-	}
-	if !s.OK {
-		return errors.New("not every sport has fresh data yet")
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK { // 503: some sport has no fresh data (yet)
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	return nil
 }

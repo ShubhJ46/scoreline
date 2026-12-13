@@ -45,21 +45,18 @@ func Matches(sport match.Sport, ms []match.Match) []string {
 		if m.Start.IsZero() {
 			fail(m, "no start time")
 		}
-		if m.Priority < 0 || m.Priority > 3 {
+		if m.Priority < 0 || m.Priority > match.MaxPriority {
 			fail(m, "priority %d out of range", m.Priority)
 		}
-		if m.State == match.Live && !anyScore(m) {
+		if m.State == match.Live && !match.AnyScore(m.Teams) {
 			fail(m, "live but no score") // cricket: ESPN says "in" from the toss; espn.fixCricket must catch it
 		}
-		if sport == match.Football && m.State != match.Scheduled && m.Status != "Postponed" && !allScores(m) {
-			fail(m, "%s football match without both scores", m.State)
+		// Football scores come in pairs. Both missing is fine (postponed, cancelled, abandoned); one is a parse bug.
+		if sport == match.Football && match.AnyScore(m.Teams) && !allScores(m) {
+			fail(m, "only one team has a score")
 		}
 	}
 	return problems
-}
-
-func anyScore(m match.Match) bool {
-	return slices.ContainsFunc(m.Teams, func(t match.Team) bool { return t.Score != "" })
 }
 
 func allScores(m match.Match) bool {
