@@ -35,7 +35,7 @@ func run(log *slog.Logger) error {
 	defer stop()
 
 	h := hub.New()
-	src := espn.NewClient()
+	src := espn.NewClient(log)
 	for _, sport := range match.Sports {
 		go poller.Run(ctx, src, h, sport, log)
 	}

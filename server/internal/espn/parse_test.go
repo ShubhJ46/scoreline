@@ -68,9 +68,28 @@ func TestParseFootball(t *testing.T) {
 	}
 }
 
-func TestParseRejectsGarbage(t *testing.T) {
-	if _, err := Parse(match.Cricket, []byte("<html>rate limited</html>")); err == nil {
-		t.Fatal("want an error for a non-JSON body")
+func TestParseRejectsNonScoreboards(t *testing.T) {
+	for _, body := range []string{
+		"<html>rate limited</html>",
+		`{"code":2502,"detail":"http error: bad gateway"}`, // what ESPN sends, with HTTP 200, when it has trouble
+	} {
+		if _, err := Parse(match.Cricket, []byte(body)); err == nil {
+			t.Errorf("want an error for %s", body)
+		}
+	}
+}
+
+func TestParsePostponedUsesEventSummary(t *testing.T) {
+	// India A v Nepal, 13 Dec: finished state, empty detailed status, no scores.
+	body := `{"sports":[{"leagues":[{"name":"India A tour of Nepal","events":[{"id":"1","status":"post",
+		"summary":"Postponed","fullStatus":{"summary":""},
+		"competitors":[{"displayName":"Nepal","score":""},{"displayName":"India A","score":""}]}]}]}]}`
+	ms, err := Parse(match.Cricket, []byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ms[0].Status != "Postponed" {
+		t.Fatalf("status %q, want Postponed", ms[0].Status)
 	}
 }
 

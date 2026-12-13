@@ -10,7 +10,10 @@ import (
 )
 
 // feed is the subset of the header scoreboard response that we read.
+// On upstream trouble ESPN answers HTTP 200 with {"code":2502,"detail":"http error: bad gateway"} instead.
 type feed struct {
+	Code   int    `json:"code"`
+	Detail string `json:"detail"`
 	Sports []struct {
 		Leagues []struct {
 			Name   string  `json:"name"`
@@ -58,6 +61,10 @@ func Parse(sport match.Sport, body []byte) ([]match.Match, error) {
 	if err := json.Unmarshal(body, &f); err != nil {
 		return nil, fmt.Errorf("espn %s: %w", sport, err)
 	}
+	// An error body would otherwise parse as "no matches" and wipe every client's screen.
+	if len(f.Sports) == 0 {
+		return nil, fmt.Errorf("espn %s: no scoreboard in response (code %d: %s)", sport, f.Code, f.Detail)
+	}
 	out := []match.Match{}
 	for _, s := range f.Sports {
 		for _, l := range s.Leagues {
@@ -89,6 +96,9 @@ func normalize(sport match.Sport, league, leagueCode string, e event) match.Matc
 		fixCricket(&m, e.Summary, e.FullStatus.LongSummary, battingTeam(e))
 	case match.Football:
 		m.Title, m.Status = e.AltGameNote, e.FullStatus.Type.ShortDetail
+	}
+	if m.Status == "" {
+		m.Status = e.Summary // e.g. "Postponed", where the detailed status is empty
 	}
 	return m
 }
