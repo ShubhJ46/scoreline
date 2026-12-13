@@ -2,4 +2,4 @@ module github.com/ShubhJ46/scoreline/server
 
 go 1.27.5
 
-require github.com/coder/websocket v1.8.16 // indirect
+require github.com/coder/websocket v1.8.16
