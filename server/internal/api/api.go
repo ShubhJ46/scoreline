@@ -33,10 +33,8 @@ func streamUpdates(h *hub.Hub) http.HandlerFunc {
 		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 			// Scores are public and read-only, and the app is not a browser page, so any origin may connect.
 			InsecureSkipVerify: true,
-			// The snapshot on connect is a full list (~150 KB of football); deflate makes it ~7x smaller where
-			// nothing in between strips the extension (Cloudflare does). Later updates are small diffs.
-			// Each full list exceeds deflate's 32 KB window, so context takeover would add memory for little gain.
-			// The app's WebSocket client (OkHttp) always offers permessage-deflate.
+			// The snapshot is a full list (~150 KB of football); deflate shrinks it ~7x. It exceeds deflate's 32 KB
+			// window, so context takeover would add memory for little gain. The app (OkHttp) always offers it.
 			CompressionMode: websocket.CompressionNoContextTakeover,
 		})
 		if err != nil {

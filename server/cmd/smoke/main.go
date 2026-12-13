@@ -106,7 +106,7 @@ func checkServer(ctx context.Context, r *report, base string) {
 		return
 	}
 	defer conn.CloseNow()
-	conn.SetReadLimit(16 << 20) // updates are full lists, far above the 32 KB default
+	conn.SetReadLimit(16 << 20) // the snapshot is a full list, far above the 32 KB default
 	r.pass("/ws: connected")
 	if strings.Contains(resp.Header.Get("Sec-WebSocket-Extensions"), "permessage-deflate") {
 		r.pass("/ws: compression negotiated")

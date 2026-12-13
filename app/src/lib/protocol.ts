@@ -11,7 +11,7 @@ export function parseUpdate(raw: string): Update | null {
     return null;
   }
   if (typeof msg !== 'object' || msg === null) return null;
-  const { sport, full = false, matches, removed = [] } = msg as Partial<Update>;
+  const { sport, full, matches, removed = [] } = msg as Partial<Update>;
   if (!SPORTS.includes(sport as Sport) || !Array.isArray(matches) || !Array.isArray(removed)) return null;
   return { sport: sport as Sport, full: full === true, matches, removed };
 }

@@ -70,9 +70,11 @@ address:
 
 ```sh
 cd server && go build -o ~/.local/bin/scoreline-server .
-# a launch agent runs it at login under `caffeinate -s` (no sleep while on power) and restarts it if it exits
-launchctl kickstart -k gui/$(id -u)/com.shubhj46.scoreline   # restart after a rebuild
-tailscale funnel --bg 8080                                    # once; Tailscale remembers it
+# once: a launch agent runs it at login under `caffeinate -s` (no sleep while on power) and restarts it if it exits
+sed "s|__HOME__|$HOME|g" ../deploy/com.shubhj46.scoreline.plist > ~/Library/LaunchAgents/com.shubhj46.scoreline.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.shubhj46.scoreline.plist
+tailscale funnel --bg 8080                                   # once; Tailscale remembers it
+launchctl kickstart -k gui/$(id -u)/com.shubhj46.scoreline  # after each rebuild
 ```
 
 The release APK has the address built in: `EXPO_PUBLIC_SERVER_URL=wss://<host> ./gradlew assembleRelease`

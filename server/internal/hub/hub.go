@@ -51,10 +51,9 @@ func New() *Hub {
 	return &Hub{sports: map[match.Sport]*sportState{}, polls: map[match.Sport]Poll{}, subs: map[chan []byte]struct{}{}}
 }
 
-// Publish stores the list for sport and sends subscribers what changed since the last list, if anything.
-// It never blocks. Updates only make sense in order, so a subscriber whose buffer is full is dropped
-// (its channel closed) rather than skipped; it reconnects and starts again from a full update.
-// It reports whether anything was sent.
+// Publish stores the list for sport and sends subscribers what changed, reporting whether it sent anything.
+// It never blocks: updates only make sense in order, so a subscriber whose buffer is full is dropped
+// (its channel closed) and reconnects to start again from a full update.
 func (h *Hub) Publish(sport match.Sport, matches []match.Match) bool {
 	encoded := make(map[string][]byte, len(matches))
 	for _, m := range matches {
@@ -68,27 +67,27 @@ func (h *Hub) Publish(sport match.Sport, matches []match.Match) bool {
 	prev := h.sports[sport]
 	h.sports[sport] = &sportState{full: full, encoded: encoded}
 
-	// The first list since start is sent as full, so a client still holding a list from before a restart
-	// replaces it rather than keeping matches that ended meanwhile.
-	diff := Update{Sport: sport, Full: prev == nil, Matches: []match.Match{}}
-	for _, m := range matches {
-		if prev == nil || !bytes.Equal(prev.encoded[m.ID], encoded[m.ID]) {
-			diff.Matches = append(diff.Matches, m)
-		}
-	}
+	// With no previous list, what changed is everything: send the full list, which also makes a client
+	// holding a list from before a restart replace it.
+	msg := full
 	if prev != nil {
+		diff := Update{Sport: sport, Matches: []match.Match{}}
+		for _, m := range matches {
+			if !bytes.Equal(prev.encoded[m.ID], encoded[m.ID]) {
+				diff.Matches = append(diff.Matches, m)
+			}
+		}
 		for id := range prev.encoded {
 			if _, ok := encoded[id]; !ok {
 				diff.Removed = append(diff.Removed, id)
 			}
 		}
-		slices.Sort(diff.Removed)
+		if len(diff.Matches) == 0 && len(diff.Removed) == 0 {
+			return false
+		}
+		slices.Sort(diff.Removed) // map order is random; sorted keeps the output stable
+		msg = mustMarshal(diff)
 	}
-	if len(diff.Matches) == 0 && len(diff.Removed) == 0 {
-		return false
-	}
-
-	msg := mustMarshal(diff)
 	for c := range h.subs {
 		select {
 		case c <- msg:
