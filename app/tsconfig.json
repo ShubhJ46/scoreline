@@ -1,6 +1,8 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
+    "strict": true,
+    // Lets unit tests import "./x.ts", which Node's built-in test runner needs to run TypeScript directly.
+    "allowImportingTsExtensions": true
   }
 }

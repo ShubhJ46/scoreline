@@ -1,7 +1,7 @@
 # Scoreline
 
-Live cricket and football scores: a Go server polls ESPN's public scoreboard and pushes
-changes over WebSocket to an Expo (React Native) app.
+Live cricket and football scores on Android. A Go server polls ESPN's public scoreboard, fixes and ranks
+the data, and pushes every change over WebSocket to an Expo (React Native) app.
 
 <p>
   <img src="docs/cricket.png" width="250" alt="Cricket tab: live India v Sri Lanka ODI and upcoming matches">
@@ -9,24 +9,64 @@ changes over WebSocket to an Expo (React Native) app.
   <img src="docs/football.png" width="250" alt="Football tab: live Serie A, ISL and Eredivisie matches">
 </p>
 
+## How it works
+
 ```
-server/  Go 1.27: pollers (15s while anything is live, 5min otherwise), WebSocket fan-out
-app/     Expo SDK 58, TypeScript: Cricket / Football tabs, Live / Upcoming / Results
+ESPN ──fetch──> poller ──publish──> hub ──WebSocket──> app
+                (15 s while live,    (latest list per sport;
+                 5 min otherwise)     sends only real changes)
 ```
+
+- **One request per sport** refreshes every match, so polling stays cheap.
+- **The server owns the data rules.** ESPN keeps a cricket match "live" from the toss to the end of its last
+  scheduled day, and its live status is often just the toss. The server corrects the state and shows who
+  is batting and the run rate instead. It also ranks matches: India sides, then IPL, then other
+  internationals for cricket; FIFA competitions, then the Champions League, Premier League and LaLiga for football.
+- **The app owns presentation.** It groups matches into Live, Upcoming and Results, orders them by rank, start
+  time and id (a total order, so cards never swap places between updates), and shows 5 per section until
+  you tap "Show all".
+
+## Layout
+
+```
+server/                         Go 1.27, one dependency (coder/websocket)
+  main.go                       wiring and graceful shutdown
+  internal/match/               the shared Match model, and Rank (which matches come first)
+  internal/espn/                ESPN adapter: fetch, parse, cricket state fixes
+  internal/poller/              adaptive polling loop over any Source
+  internal/hub/                 publish/subscribe of the latest list per sport
+  internal/api/                 GET /ws (stream) and GET /matches?sport= (JSON, for debugging)
+
+app/                            Expo SDK 58, TypeScript
+  App.tsx                       root
+  src/screens/ScoresScreen.tsx  the one screen
+  src/components/               MatchCard, SportTabs, ShowMoreButton
+  src/hooks/useMatches.ts       WebSocket subscription with reconnect
+  src/lib/                      pure logic (sections, formatting, message parsing) with unit tests
+  src/types.ts                  mirrors server/internal/match: change both together
+  src/theme.ts                  colours and sizes
+```
+
+Adding a data source means implementing `poller.Source` (`Fetch(ctx, sport)`) and normalizing into
+`match.Match`. Ranking rules live in one place, `server/internal/match/rank.go`.
 
 ## Run
 
 ```sh
-cd server && go run .                  # :8080; curl 'localhost:8080/matches?sport=cricket'
-cd app && npx expo start               # scan the QR code with Expo Go (phone on the same Wi-Fi)
+cd server && go run .        # :8080; try curl 'localhost:8080/matches?sport=cricket'
+cd app && npm install && npx expo start
 ```
 
-The app finds the server on the same machine as the Expo dev server. For a deployed server,
-set `EXPO_PUBLIC_SERVER_URL=wss://your-host`.
+Open Expo Go on your phone (same Wi-Fi as the computer) and scan the QR code. The app finds the server on the
+same machine as the Expo dev server; for a deployed server, set `EXPO_PUBLIC_SERVER_URL=wss://your-host`.
 
 ## Test
 
 ```sh
-cd server && go test -race ./...
-cd app && npx tsc --noEmit
+cd server && go vet ./... && go test -race ./...
+cd app && npm run typecheck && npm run lint && npm test
 ```
+
+## License
+
+MIT
