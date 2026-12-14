@@ -10,7 +10,7 @@ import { applyUpdate, parseUpdate } from './protocol.ts';
 import { toggled } from './favourites.ts';
 import { searchRank } from './search.ts';
 import { readFileSync } from 'node:fs';
-import { parseScoreboard, runRate, smallLogo } from './espn.ts';
+import { parseScoreboard } from './espn.ts';
 
 function m(id: string, over: Partial<Match> = {}): Match {
   return {
@@ -136,36 +136,14 @@ test('parseUpdate rejects malformed messages', () => {
   }
 });
 
-// The phone's ESPN reader is a port of the server's: these mirror server/internal/espn/parse_test.go.
-const fixture = (name: string) =>
-  JSON.parse(readFileSync(new URL(`../../../server/internal/espn/testdata/${name}.json`, import.meta.url), 'utf8'));
+// The phone's ESPN reader is a port of the server's: both must produce the server's golden output
+// (server/internal/espn/testdata/*.want.json, written by `go test ./internal/espn -update`).
+const testdata = (name: string) =>
+  JSON.parse(readFileSync(new URL(`../../../server/internal/espn/testdata/${name}`, import.meta.url), 'utf8'));
 
-test('espn: cricket fixes match the server', () => {
-  const byTeam = new Map(parseScoreboard('cricket', fixture('cricket')).map((x) => [x.teams[0].name, x]));
-  for (const [team, state, status, priority] of [
-    ['India', 'in', 'India batting · RR 6.98', 0],
-    ['South Africa A', 'in', 'England Lions batting · RR 3.25', 3],
-    ['Pakistan Under-19s', 'pre', 'Starts at 09:30 local time', 2],
-    ['Indonesia Women Under-19s', 'post', 'Match tied (INA-WMN U19 won the one-over eliminator)', 3],
-  ] as const) {
-    const x = byTeam.get(team);
-    assert.deepEqual([x?.state, x?.status, x?.priority], [state, status, priority], team);
+test('espn: parses exactly as the server does', () => {
+  for (const [file, sport] of [['cricket', 'cricket'], ['football', 'football'], ['football-yesterday', 'football']] as const) {
+    assert.deepEqual(parseScoreboard(sport, testdata(`${file}.json`)), testdata(`${file}.want.json`), file);
   }
-});
-
-test('espn: football puts the home side first, and error bodies throw', () => {
-  const [x] = parseScoreboard('football', fixture('football'));
-  assert.equal(x.state, 'in');
-  assert.equal(x.teams[0].score, '0');
   assert.throws(() => parseScoreboard('football', { code: 2502, detail: 'http error: bad gateway' }));
-});
-
-test('espn: run rate and logos', () => {
-  assert.equal(runRate('173 & 78/1 (24 ov)'), 78 / 24);
-  assert.equal(runRate('0/0 (0 ov)'), undefined);
-  assert.equal(
-    smallLogo('https://a.espncdn.com/i/teamlogos/countries/500/usa.png'),
-    'https://a.espncdn.com/combiner/i?h=64&img=%2Fi%2Fteamlogos%2Fcountries%2F500%2Fusa.png&w=64',
-  );
-  assert.equal(smallLogo('https://example.com/x.png'), 'https://example.com/x.png');
 });

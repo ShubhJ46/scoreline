@@ -40,12 +40,13 @@ type Feed = {
 };
 
 /** Yesterday's, today's and tomorrow's matches for sport. Fails only if today's request fails. */
-export async function fetchEspn(sport: Sport, now = Date.now()): Promise<Match[]> {
-  const out = await fetchDay(sport);
+export async function fetchEspn(sport: Sport): Promise<Match[]> {
+  // UTC dates, as the server uses.
+  const day = (offset: number) => new Date(Date.now() + offset * DAY_MS).toISOString().slice(0, 10).replaceAll('-', '');
+  const [out, ...adjacent] = await Promise.all([fetchDay(sport), adjacentDay(sport, day(-1)), adjacentDay(sport, day(1))]);
   const seen = new Set(out.map((m) => m.id));
-  for (const offset of [-1, 1]) {
-    const date = new Date(now + offset * DAY_MS).toISOString().slice(0, 10).replaceAll('-', '');
-    for (const m of await adjacentDay(sport, date)) {
+  for (const list of adjacent) {
+    for (const m of list) {
       if (!seen.has(m.id)) {
         seen.add(m.id);
         out.push(m);
@@ -141,7 +142,7 @@ function teams(sport: Sport, cs: Competitor[]): Team[] {
 const LOGO_HOST = 'https://a.espncdn.com';
 
 /** ESPN's 500 px logos through its resizer at 64 px, as the server does. Other URLs pass through. */
-export function smallLogo(logo: string): string {
+function smallLogo(logo: string): string {
   if (!logo.startsWith(`${LOGO_HOST}/`) || logo.includes('?')) return logo;
   return `${LOGO_HOST}/combiner/i?h=64&img=${encodeURIComponent(logo.slice(LOGO_HOST.length))}&w=64`;
 }
@@ -167,7 +168,7 @@ function battingStatus(teams: Team[], batting: string): string {
 const INNINGS = /(\d+)(?:\/\d+)?\s*\((\d+)(?:\.(\d))?(?:\/\d+)?\s*ov/g;
 
 /** The last innings' runs per over; 40.4 overs is 40 4/6. */
-export function runRate(score: string): number | undefined {
+function runRate(score: string): number | undefined {
   const last = [...score.matchAll(INNINGS)].at(-1);
   if (!last) return undefined;
   const overs = Number(last[2]) + Number(last[3] ?? 0) / 6;

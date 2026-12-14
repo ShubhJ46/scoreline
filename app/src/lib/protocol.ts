@@ -1,6 +1,6 @@
 import type { Match, Sport, Update } from '../types';
 
-const SPORTS: readonly Sport[] = ['cricket', 'football'];
+export const SPORTS: readonly Sport[] = ['cricket', 'football'];
 
 /** Parses a server message, returning null for anything that isn't a well-formed Update. */
 export function parseUpdate(raw: string): Update | null {

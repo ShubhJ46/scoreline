@@ -1,0 +1,29 @@
+[
+  {
+    "id": "401882432",
+    "sport": "football",
+    "league": "Spanish Liga F",
+    "title": "Liga F",
+    "state": "in",
+    "status": "16'",
+    "start": "2026-12-13T11:00:00Z",
+    "priority": 2,
+    "teams": [
+      {
+        "name": "Granada",
+        "abbr": "GRA",
+        "logo": "https://a.espncdn.com/combiner/i?h=64\u0026img=%2Fi%2Fteamlogos%2Fsoccer%2F500%2F21140.png\u0026w=64",
+        "score": "0",
+        "winner": false
+      },
+      {
+        "name": "Athletic Club",
+        "abbr": "ATH",
+        "logo": "https://a.espncdn.com/combiner/i?h=64\u0026img=%2Fi%2Fteamlogos%2Fsoccer%2F500%2F21372.png\u0026w=64",
+        "score": "0",
+        "winner": false
+      }
+    ],
+    "link": "https://www.espn.in/football/match/_/gameId/401882432"
+  }
+]

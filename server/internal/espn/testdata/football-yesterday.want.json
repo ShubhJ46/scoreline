@@ -1,0 +1,110 @@
+[
+  {
+    "id": "401878742",
+    "sport": "football",
+    "league": "English Premier League",
+    "title": "English Premier League",
+    "state": "post",
+    "status": "FT",
+    "start": "2026-12-12T17:30:00Z",
+    "priority": 1,
+    "teams": [
+      {
+        "name": "Manchester City",
+        "abbr": "MNC",
+        "logo": "https://a.espncdn.com/combiner/i?h=64\u0026img=%2Fi%2Fteamlogos%2Fsoccer%2F500%2F382.png\u0026w=64",
+        "score": "3",
+        "winner": false
+      },
+      {
+        "name": "Chelsea",
+        "abbr": "CHE",
+        "logo": "https://a.espncdn.com/combiner/i?h=64\u0026img=%2Fi%2Fteamlogos%2Fsoccer%2F500%2F363.png\u0026w=64",
+        "score": "3",
+        "winner": false
+      }
+    ],
+    "link": "https://www.espn.in/football/match/_/gameId/401878742/chelsea-manchester-city"
+  },
+  {
+    "id": "401882770",
+    "sport": "football",
+    "league": "Spanish LALIGA",
+    "title": "LALIGA",
+    "state": "post",
+    "status": "FT",
+    "start": "2026-12-12T17:30:00Z",
+    "priority": 1,
+    "teams": [
+      {
+        "name": "Málaga",
+        "abbr": "MCF",
+        "logo": "https://a.espncdn.com/combiner/i?h=64\u0026img=%2Fi%2Fteamlogos%2Fsoccer%2F500%2F99.png\u0026w=64",
+        "score": "0",
+        "winner": false
+      },
+      {
+        "name": "Barcelona",
+        "abbr": "BAR",
+        "logo": "https://a.espncdn.com/combiner/i?h=64\u0026img=%2Fi%2Fteamlogos%2Fsoccer%2F500%2F83.png\u0026w=64",
+        "score": "6",
+        "winner": true
+      }
+    ],
+    "link": "https://www.espn.in/football/match/_/gameId/401882770/barcelona-malaga"
+  },
+  {
+    "id": "401902848",
+    "sport": "football",
+    "league": "English Women's Super League",
+    "title": "Women's Super League",
+    "state": "post",
+    "status": "FT",
+    "start": "2026-12-12T12:45:00Z",
+    "priority": 2,
+    "teams": [
+      {
+        "name": "Chelsea",
+        "abbr": "CHE",
+        "logo": "https://a.espncdn.com/combiner/i?h=64\u0026img=%2Fi%2Fteamlogos%2Fsoccer%2F500%2F19970.png\u0026w=64",
+        "score": "5",
+        "winner": true
+      },
+      {
+        "name": "London City Lionesses",
+        "abbr": "LCL",
+        "logo": "https://a.espncdn.com/combiner/i?h=64\u0026img=%2Fi%2Fteamlogos%2Fsoccer%2F500%2F21053.png\u0026w=64",
+        "score": "1",
+        "winner": false
+      }
+    ],
+    "link": "https://www.espn.in/football/match/_/gameId/401902848/london-city-lionesses-chelsea"
+  },
+  {
+    "id": "401882429",
+    "sport": "football",
+    "league": "Spanish Liga F",
+    "title": "Liga F",
+    "state": "post",
+    "status": "FT",
+    "start": "2026-12-12T15:30:00Z",
+    "priority": 2,
+    "teams": [
+      {
+        "name": "Valencia",
+        "abbr": "VAL",
+        "logo": "https://a.espncdn.com/combiner/i?h=64\u0026img=%2Fi%2Fteamlogos%2Fsoccer%2F500%2F21374.png\u0026w=64",
+        "score": "1",
+        "winner": false
+      },
+      {
+        "name": "Barcelona",
+        "abbr": "BAR",
+        "logo": "https://a.espncdn.com/combiner/i?h=64\u0026img=%2Fi%2Fteamlogos%2Fsoccer%2F500%2F20091.png\u0026w=64",
+        "score": "2",
+        "winner": true
+      }
+    ],
+    "link": "https://www.espn.in/football/match/_/gameId/401882429/barcelona-valencia"
+  }
+]

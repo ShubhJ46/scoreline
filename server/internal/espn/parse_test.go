@@ -1,6 +1,9 @@
 package espn
 
 import (
+	"bytes"
+	"encoding/json"
+	"flag"
 	"math"
 	"os"
 	"testing"
@@ -119,6 +122,35 @@ func TestSmallLogo(t *testing.T) {
 	} {
 		if got := smallLogo(in); got != want {
 			t.Errorf("smallLogo(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+var update = flag.Bool("update", false, "rewrite testdata/*.want.json from the parser's output")
+
+// TestParseGolden pins the parser's whole output. The app's own ESPN reader (app/src/lib/espn.ts) is tested
+// against the same .want.json files, so the two can't drift apart. After a deliberate change to parsing or
+// ranking: go test ./internal/espn -update, then make app's npm test pass too.
+func TestParseGolden(t *testing.T) {
+	for file, sport := range map[string]match.Sport{
+		"cricket": match.Cricket, "football": match.Football, "football-yesterday": match.Football,
+	} {
+		body, err := os.ReadFile("testdata/" + file + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ms, err := Parse(sport, body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := json.MarshalIndent(ms, "", "  ")
+		want := "testdata/" + file + ".want.json"
+		if *update {
+			os.WriteFile(want, append(got, '\n'), 0o644)
+			continue
+		}
+		if w, _ := os.ReadFile(want); !bytes.Equal(bytes.TrimSpace(w), got) {
+			t.Errorf("%s: parser output changed; if that's intended, run with -update", file)
 		}
 	}
 }
