@@ -1,17 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { clearLog, logStore } from '../lib/log';
+import Constants from 'expo-constants';
+import { clearLog, getLog, subscribeLog } from '../lib/log';
 import { colors, font, space } from '../theme';
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const stamp = (at: number) => {
-  const d = new Date(at);
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-};
+const stamp = (at: number) =>
+  new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 /** The connection log, newest first. */
 export function LogSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const entries = useSyncExternalStore(logStore.subscribe, logStore.get);
+  const entries = useSyncExternalStore(subscribeLog, getLog);
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={styles.sheet}>
@@ -25,7 +23,7 @@ export function LogSheet({ visible, onClose }: { visible: boolean; onClose: () =
           </Pressable>
         </View>
         <FlatList
-          data={[...entries].reverse()}
+          data={entries}
           keyExtractor={(e, i) => `${e.at}-${i}`}
           renderItem={({ item }) => (
             <Text style={styles.line} selectable>
@@ -41,7 +39,7 @@ export function LogSheet({ visible, onClose }: { visible: boolean; onClose: () =
 }
 
 const styles = StyleSheet.create({
-  sheet: { flex: 1, backgroundColor: colors.background, padding: space.lg, paddingTop: space.xl * 2 },
+  sheet: { flex: 1, backgroundColor: colors.background, padding: space.lg, paddingTop: Constants.statusBarHeight + space.lg },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.lg, marginBottom: space.md },
   title: { flex: 1, fontSize: font.body, fontWeight: '700', color: colors.text },
   action: { fontSize: font.body, color: colors.accent },

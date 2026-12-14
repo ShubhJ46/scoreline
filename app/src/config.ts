@@ -7,7 +7,8 @@ export const SERVER_URL = process.env.EXPO_PUBLIC_SERVER_URL ?? `ws://${devHost}
 
 export const RECONNECT_DELAY_MS = 3000;
 
-// A connection attempt that hasn't opened by then is abandoned (a sleeping Mac can leave it hanging).
+// A connection attempt that hasn't opened by then is abandoned: one to a sleeping Mac behind Funnel can
+// hang rather than fail.
 export const CONNECT_TIMEOUT_MS = 10_000;
 // With no word from the server for this long (it sends a heartbeat every 20 s), the app reads ESPN itself.
 export const SERVER_SILENCE_MS = 45_000;

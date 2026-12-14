@@ -53,14 +53,20 @@ export function useMatches(): { matches: MatchesBySport; source: Source } {
       polling = false;
     };
 
-    // Give up on a socket that says nothing for ms: an attempt that hangs (a sleeping Mac behind Funnel can
-    // leave it hanging), or an open connection gone silent (the server sends something at least every 20 s).
+    // Detach a socket so its late events do nothing. React Native can't cancel one that is still connecting,
+    // so if it opens later, close it then.
+    const abandon = (socket: WebSocket) => {
+      socket.onmessage = socket.onerror = socket.onclose = null;
+      socket.onopen = () => socket.close();
+      socket.close();
+    };
+
+    // Give up on a socket that says nothing for ms, whether still connecting or open.
     const giveUpAfter = (socket: WebSocket, ms: number) => {
       clearTimeout(deadline);
       deadline = setTimeout(() => {
         log(`server: nothing for ${ms / 1000} s, giving up on this connection`);
-        ws = undefined; // so the close below, which can take a minute on a dead link, is ignored
-        socket.close();
+        abandon(socket);
         lost(true);
       }, ms);
     };
@@ -70,10 +76,6 @@ export function useMatches(): { matches: MatchesBySport; source: Source } {
       ws = socket;
       giveUpAfter(socket, CONNECT_TIMEOUT_MS);
       socket.onopen = () => {
-        if (ws !== socket) {
-          socket.close(); // one we gave up on, finally connecting; the retry opens a fresh one
-          return;
-        }
         log('server: connected');
         failures = 0;
         clearInterval(direct);
@@ -82,16 +84,12 @@ export function useMatches(): { matches: MatchesBySport; source: Source } {
         giveUpAfter(socket, SERVER_SILENCE_MS);
       };
       socket.onmessage = (e) => {
-        if (ws !== socket) return;
         giveUpAfter(socket, SERVER_SILENCE_MS);
         const update = parseUpdate(String(e.data)); // null for a heartbeat
         if (update) setMatches((prev) => ({ ...prev, [update.sport]: applyUpdate(prev[update.sport], update) }));
       };
-      socket.onerror = (e) => {
-        if (ws === socket) log(`server: error ${(e as { message?: string }).message ?? ''}`.trim());
-      };
+      socket.onerror = (e) => log(`server: error ${(e as { message?: string }).message ?? ''}`.trim());
       socket.onclose = (e) => {
-        if (ws !== socket) return;
         log(`server: closed (code ${e.code}${e.reason ? `, ${e.reason}` : ''})`);
         lost(false);
       };
@@ -119,13 +117,11 @@ export function useMatches(): { matches: MatchesBySport; source: Source } {
     log('app: started');
     connect();
     return () => {
-      const socket = ws;
-      ws = undefined; // so its onclose doesn't start a reconnect
+      if (ws) abandon(ws); // so its close doesn't start a reconnect
       clearTimeout(deadline);
       clearTimeout(retry);
       clearInterval(direct);
       appState.remove();
-      socket?.close();
     };
   }, []);
 
