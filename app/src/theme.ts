@@ -6,6 +6,7 @@ const light = {
   background: '#f4f4f5',
   surface: '#ffffff',
   surfaceMuted: '#e4e4e7',
+  surfaceRaised: '#ffffff', // the selected tab: lighter than what's around it
   ripple: '#e4e4e7',
   text: '#18181b',
   textSecondary: '#52525b',
@@ -22,6 +23,7 @@ const dark: Colors = {
   background: '#09090b',
   surface: '#18181b',
   surfaceMuted: '#27272a',
+  surfaceRaised: '#52525b',
   ripple: '#3f3f46',
   text: '#fafafa',
   textSecondary: '#a1a1aa',

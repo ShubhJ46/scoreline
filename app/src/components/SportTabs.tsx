@@ -39,7 +39,7 @@ const useStyles = themed((colors) =>
       padding: 3,
     },
     tab: { flex: 1, paddingVertical: space.sm, borderRadius: radius.sm, alignItems: 'center' },
-    tabOn: { backgroundColor: colors.surface },
+    tabOn: { backgroundColor: colors.surfaceRaised },
     label: { fontSize: font.body, color: colors.textSecondary },
     labelOn: { color: colors.text, fontWeight: '600' },
   }),
