@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import Constants from 'expo-constants';
+import { LogSheet } from '../components/LogSheet';
 import { MatchCard } from '../components/MatchCard';
 import { ShowMoreButton } from '../components/ShowMoreButton';
 import { SportTabs } from '../components/SportTabs';
@@ -21,6 +22,7 @@ export function ScoresScreen() {
   // Remembered per sport, so switching tabs and back keeps what you expanded.
   const [expanded, setExpanded] = useState<ReadonlySet<SectionKey>>(new Set());
   const [query, setQuery] = useState('');
+  const [showLog, setShowLog] = useState(false);
   const q = query.trim();
   const searching = q !== '';
 
@@ -50,10 +52,13 @@ export function ScoresScreen() {
         <Text style={styles.title} accessibilityRole="header">
           Scoreline
         </Text>
-        <Text style={[styles.connection, !source && styles.disconnected]}>
-          {source === 'server' ? 'live' : source === 'espn' ? 'live · direct from ESPN' : 'reconnecting…'}
-        </Text>
+        <Pressable onPress={() => setShowLog(true)} hitSlop={8} accessibilityRole="button" accessibilityHint="Shows the connection log">
+          <Text style={[styles.connection, !source && styles.disconnected]}>
+            {source === 'server' ? 'live' : source === 'espn' ? 'live · direct from ESPN' : 'reconnecting…'}
+          </Text>
+        </Pressable>
       </View>
+      <LogSheet visible={showLog} onClose={() => setShowLog(false)} />
       <View style={styles.search}>
         <TextInput
           style={styles.searchInput}
