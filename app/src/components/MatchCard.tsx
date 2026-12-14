@@ -52,7 +52,9 @@ function TeamRow({ team }: { team: Team }) {
   const [score, detail] = splitScore(team.score);
   return (
     <View style={[styles.row, styles.teamRow]}>
-      {team.logo ? <Image source={{ uri: team.logo }} style={styles.logo} /> : <View style={styles.logo} />}
+      <View style={team.logo ? styles.logoDisc : styles.logoSlot}>
+        {team.logo ? <Image source={{ uri: team.logo }} style={styles.logo} /> : null}
+      </View>
       <Text style={[styles.team, team.winner && styles.bold]} numberOfLines={1}>
         {team.name}
       </Text>
@@ -78,7 +80,16 @@ const useStyles = themed((colors) =>
     row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     league: { flex: 1, fontSize: font.small, color: colors.textMuted },
     teamRow: { flex: 1 },
-    logo: { width: 20, height: 20 }, // the server asks ESPN for 64 px logos: enough for 3x screens at this size
+    logoSlot: { width: 24, height: 24 },
+    logoDisc: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.logoBackdrop,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    logo: { width: 18, height: 18 }, // the server asks ESPN for 64 px logos: enough for 3x screens at this size
     team: { flex: 1, fontSize: font.body, color: colors.text },
     scoreColumn: { alignItems: 'flex-end', maxWidth: '50%' },
     score: { fontSize: font.body, color: colors.text, fontVariant: ['tabular-nums'] },

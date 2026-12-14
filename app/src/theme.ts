@@ -7,6 +7,7 @@ const light = {
   surface: '#ffffff',
   surfaceMuted: '#e4e4e7',
   surfaceRaised: '#ffffff', // the selected tab: lighter than what's around it
+  logoBackdrop: 'transparent', // dark mode puts logos on a light disc, so navy and black crests show
   ripple: '#e4e4e7',
   text: '#18181b',
   textSecondary: '#52525b',
@@ -24,6 +25,7 @@ const dark: Colors = {
   surface: '#18181b',
   surfaceMuted: '#27272a',
   surfaceRaised: '#52525b',
+  logoBackdrop: '#e4e4e7',
   ripple: '#3f3f46',
   text: '#fafafa',
   textSecondary: '#a1a1aa',
