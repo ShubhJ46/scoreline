@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Favourites } from '../lib/favourites';
 import { splitScore, statusLine } from '../lib/format';
-import { font, radius, space, themed, useColors } from '../theme';
+import { font, radius, space, themed } from '../theme';
 import type { Match, Team } from '../types';
 import { StarButton } from './StarButton';
 
@@ -14,14 +14,13 @@ type Props = { match: Match; favourites: Favourites; onToggleFavourite: (name: s
  */
 export const MatchCard = memo(function MatchCard({ match, favourites, onToggleFavourite }: Props) {
   const styles = useStyles();
-  const colors = useColors();
   const live = match.state === 'in';
   const status = statusLine(match);
   const { link } = match;
   return (
     <Pressable
       style={styles.card}
-      android_ripple={{ color: colors.ripple }}
+      android_ripple={styles.ripple}
       onPress={link ? () => Linking.openURL(link) : undefined}
       disabled={!link}
       accessibilityRole="link"
@@ -52,7 +51,7 @@ function TeamRow({ team }: { team: Team }) {
   const [score, detail] = splitScore(team.score);
   return (
     <View style={[styles.row, styles.teamRow]}>
-      <View style={team.logo ? styles.logoDisc : styles.logoSlot}>
+      <View style={[styles.logoSlot, !!team.logo && styles.logoDisc]}>
         {team.logo ? <Image source={{ uri: team.logo }} style={styles.logo} /> : null}
       </View>
       <Text style={[styles.team, team.winner && styles.bold]} numberOfLines={1}>
@@ -68,6 +67,7 @@ function TeamRow({ team }: { team: Team }) {
 
 const useStyles = themed((colors) =>
   StyleSheet.create({
+    ripple: { color: colors.ripple },
     card: {
       backgroundColor: colors.surface,
       marginHorizontal: space.lg,
@@ -80,15 +80,8 @@ const useStyles = themed((colors) =>
     row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     league: { flex: 1, fontSize: font.small, color: colors.textMuted },
     teamRow: { flex: 1 },
-    logoSlot: { width: 24, height: 24 },
-    logoDisc: {
-      width: 24,
-      height: 24,
-      borderRadius: 12,
-      backgroundColor: colors.logoBackdrop,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
+    logoSlot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    logoDisc: { backgroundColor: colors.logoBackdrop },
     logo: { width: 18, height: 18 }, // the server asks ESPN for 64 px logos: enough for 3x screens at this size
     team: { flex: 1, fontSize: font.body, color: colors.text },
     scoreColumn: { alignItems: 'flex-end', maxWidth: '50%' },

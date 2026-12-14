@@ -128,7 +128,7 @@ func battingTeam(e event) string {
 	return ""
 }
 
-// logoSize is the logo edge in pixels: the app draws logos at 20 dp, about 60 px on a phone.
+// logoSize is the logo edge in pixels: the app draws logos at 18 dp, about 54 px on a phone.
 const logoSize = "64"
 
 // smallLogo points an ESPN logo at ESPN's image resizer at logoSize px: the 500 px originals cost the app

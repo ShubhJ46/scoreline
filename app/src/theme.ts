@@ -1,5 +1,5 @@
 // Design tokens: every colour and size in the app comes from here. Colours follow the phone's light or dark
-// setting: components read them through useColors() or a themed() style hook.
+// setting: components read them through a themed() style hook.
 import { useColorScheme } from 'react-native';
 
 const light = {
@@ -35,10 +35,6 @@ const dark: Colors = {
   live: '#f87171',
   connected: '#4ade80',
 };
-
-export function useColors(): Colors {
-  return useColorScheme() === 'dark' ? dark : light;
-}
 
 /** Styles built once per palette: `const useStyles = themed((colors) => StyleSheet.create({...}))`. */
 export function themed<T>(make: (colors: Colors) => T): () => T {

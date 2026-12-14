@@ -9,7 +9,7 @@ import { SERVER_URL } from '../config';
 import { useFavourites } from '../hooks/useFavourites';
 import { useMatches } from '../hooks/useMatches';
 import { buildSections, PAGE_SIZE, searchSection, type MatchSection } from '../lib/sections';
-import { font, radius, space, themed, useColors } from '../theme';
+import { font, radius, space, themed } from '../theme';
 import type { MatchState, Sport } from '../types';
 
 type SectionKey = `${Sport}:${MatchState}`;
@@ -17,7 +17,6 @@ type SectionKey = `${Sport}:${MatchState}`;
 /** The app's only screen: a sport switcher over Live / Upcoming / Results lists. */
 export function ScoresScreen() {
   const styles = useStyles();
-  const colors = useColors();
   const { matches, source } = useMatches();
   const { favourites, toggle: toggleFavourite } = useFavourites();
   const [sport, setSport] = useState<Sport>('cricket');
@@ -67,7 +66,7 @@ export function ScoresScreen() {
           value={query}
           onChangeText={setQuery}
           placeholder="Search teams or leagues"
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={styles.placeholder.color}
           autoCorrect={false}
           returnKeyType="search"
           accessibilityLabel="Search teams or leagues"
@@ -139,6 +138,7 @@ const useStyles = themed((colors) =>
       backgroundColor: colors.surface,
     },
     searchInput: { flex: 1, paddingVertical: space.sm, fontSize: font.body, color: colors.text },
+    placeholder: { color: colors.textMuted },
     clear: { fontSize: font.body, color: colors.textMuted },
     listContent: { paddingBottom: space.xl },
     empty: { textAlign: 'center', marginTop: 48, color: colors.textMuted, paddingHorizontal: space.xl },
