@@ -4,7 +4,7 @@ import { ScoresScreen } from './src/screens/ScoresScreen';
 export default function App() {
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style="auto" />
       <ScoresScreen />
     </>
   );

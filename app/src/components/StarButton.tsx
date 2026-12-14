@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, font } from '../theme';
+import { font, themed } from '../theme';
 
 type Props = { name: string; starred: boolean; onToggle: (name: string) => void };
 
 /** Stars or unstars a team or league. Its own press target, so it doesn't open the scorecard. */
 export function StarButton({ name, starred, onToggle }: Props) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={() => onToggle(name)}
@@ -18,7 +19,9 @@ export function StarButton({ name, starred, onToggle }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  star: { fontSize: font.body, color: colors.textMuted },
-  starred: { color: colors.favourite },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    star: { fontSize: font.body, color: colors.textMuted },
+    starred: { color: colors.favourite },
+  }),
+);

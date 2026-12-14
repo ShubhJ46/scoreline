@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Favourites } from '../lib/favourites';
 import { splitScore, statusLine } from '../lib/format';
-import { colors, font, radius, space } from '../theme';
+import { font, radius, space, themed, useColors } from '../theme';
 import type { Match, Team } from '../types';
 import { StarButton } from './StarButton';
 
@@ -13,6 +13,8 @@ type Props = { match: Match; favourites: Favourites; onToggleFavourite: (name: s
  * favourite a league or team.
  */
 export const MatchCard = memo(function MatchCard({ match, favourites, onToggleFavourite }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
   const live = match.state === 'in';
   const status = statusLine(match);
   const { link } = match;
@@ -46,6 +48,7 @@ export const MatchCard = memo(function MatchCard({ match, favourites, onToggleFa
 });
 
 function TeamRow({ team }: { team: Team }) {
+  const styles = useStyles();
   const [score, detail] = splitScore(team.score);
   return (
     <View style={[styles.row, styles.teamRow]}>
@@ -61,25 +64,27 @@ function TeamRow({ team }: { team: Team }) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    marginHorizontal: space.lg,
-    marginBottom: space.sm,
-    borderRadius: radius.md,
-    padding: space.md,
-    gap: 6,
-    overflow: 'hidden', // keeps the Android ripple inside the rounded corners
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  league: { flex: 1, fontSize: font.small, color: colors.textMuted },
-  teamRow: { flex: 1 },
-  logo: { width: 20, height: 20 }, // the server asks ESPN for 64 px logos: enough for 3x screens at this size
-  team: { flex: 1, fontSize: font.body, color: colors.text },
-  scoreColumn: { alignItems: 'flex-end', maxWidth: '50%' },
-  score: { fontSize: font.body, color: colors.text, fontVariant: ['tabular-nums'] },
-  scoreDetail: { fontSize: font.caption, color: colors.textMuted, textAlign: 'right' },
-  bold: { fontWeight: '700' },
-  status: { fontSize: font.small, color: colors.textSecondary },
-  live: { color: colors.live },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      marginHorizontal: space.lg,
+      marginBottom: space.sm,
+      borderRadius: radius.md,
+      padding: space.md,
+      gap: 6,
+      overflow: 'hidden', // keeps the Android ripple inside the rounded corners
+    },
+    row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    league: { flex: 1, fontSize: font.small, color: colors.textMuted },
+    teamRow: { flex: 1 },
+    logo: { width: 20, height: 20 }, // the server asks ESPN for 64 px logos: enough for 3x screens at this size
+    team: { flex: 1, fontSize: font.body, color: colors.text },
+    scoreColumn: { alignItems: 'flex-end', maxWidth: '50%' },
+    score: { fontSize: font.body, color: colors.text, fontVariant: ['tabular-nums'] },
+    scoreDetail: { fontSize: font.caption, color: colors.textMuted, textAlign: 'right' },
+    bold: { fontWeight: '700' },
+    status: { fontSize: font.small, color: colors.textSecondary },
+    live: { color: colors.live },
+  }),
+);

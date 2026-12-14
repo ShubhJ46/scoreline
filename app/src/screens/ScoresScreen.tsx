@@ -9,13 +9,15 @@ import { SERVER_URL } from '../config';
 import { useFavourites } from '../hooks/useFavourites';
 import { useMatches } from '../hooks/useMatches';
 import { buildSections, PAGE_SIZE, searchSection, type MatchSection } from '../lib/sections';
-import { colors, font, radius, space } from '../theme';
+import { font, radius, space, themed, useColors } from '../theme';
 import type { MatchState, Sport } from '../types';
 
 type SectionKey = `${Sport}:${MatchState}`;
 
 /** The app's only screen: a sport switcher over Live / Upcoming / Results lists. */
 export function ScoresScreen() {
+  const styles = useStyles();
+  const colors = useColors();
   const { matches, source } = useMatches();
   const { favourites, toggle: toggleFavourite } = useFavourites();
   const [sport, setSport] = useState<Sport>('cricket');
@@ -106,37 +108,39 @@ export function ScoresScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background, paddingTop: Constants.statusBarHeight },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    padding: space.lg,
-  },
-  title: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  connection: { fontSize: font.small, color: colors.connected },
-  disconnected: { color: colors.live },
-  sectionTitle: {
-    fontSize: font.label,
-    fontWeight: '700',
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    marginTop: space.xl,
-    marginBottom: space.sm,
-    marginHorizontal: space.lg,
-  },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: space.lg,
-    marginBottom: space.sm,
-    paddingHorizontal: space.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  searchInput: { flex: 1, paddingVertical: space.sm, fontSize: font.body, color: colors.text },
-  clear: { fontSize: font.body, color: colors.textMuted },
-  listContent: { paddingBottom: space.xl },
-  empty: { textAlign: 'center', marginTop: 48, color: colors.textMuted, paddingHorizontal: space.xl },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background, paddingTop: Constants.statusBarHeight },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      padding: space.lg,
+    },
+    title: { fontSize: font.title, fontWeight: '700', color: colors.text },
+    connection: { fontSize: font.small, color: colors.connected },
+    disconnected: { color: colors.live },
+    sectionTitle: {
+      fontSize: font.label,
+      fontWeight: '700',
+      color: colors.textMuted,
+      textTransform: 'uppercase',
+      marginTop: space.xl,
+      marginBottom: space.sm,
+      marginHorizontal: space.lg,
+    },
+    search: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginHorizontal: space.lg,
+      marginBottom: space.sm,
+      paddingHorizontal: space.md,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+    },
+    searchInput: { flex: 1, paddingVertical: space.sm, fontSize: font.body, color: colors.text },
+    clear: { fontSize: font.body, color: colors.textMuted },
+    listContent: { paddingBottom: space.xl },
+    empty: { textAlign: 'center', marginTop: 48, color: colors.textMuted, paddingHorizontal: space.xl },
+  }),
+);
