@@ -43,7 +43,7 @@ type Feed = {
 export async function fetchEspn(sport: Sport): Promise<Match[]> {
   // UTC dates, as the server uses.
   const day = (offset: number) => new Date(Date.now() + offset * DAY_MS).toISOString().slice(0, 10).replaceAll('-', '');
-  const [out, ...adjacent] = await Promise.all([fetchDay(sport), adjacentDay(sport, day(-1)), adjacentDay(sport, day(1))]);
+  const [out, ...adjacent] = await Promise.all([fetchDay(sport), adjacentDay(sport, day(0)), adjacentDay(sport, day(-1)), adjacentDay(sport, day(1))]);
   const seen = new Set(out.map((m) => m.id));
   for (const list of adjacent) {
     for (const m of list) {

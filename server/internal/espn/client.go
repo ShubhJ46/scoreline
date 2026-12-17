@@ -73,7 +73,11 @@ func (c *Client) Fetch(ctx context.Context, sport match.Sport) ([]match.Match, e
 		return nil, err
 	}
 	now := c.now().UTC()
-	adjacent := []string{now.AddDate(0, 0, -1).Format("20060102"), now.AddDate(0, 0, 1).Format("20060102")}
+	// ESPN's current day runs on US time, hours behind UTC, so today's UTC date is fetched too or its
+	// matches go missing until ESPN rolls over.
+	adjacent := []string{
+		now.Format("20060102"), now.AddDate(0, 0, -1).Format("20060102"), now.AddDate(0, 0, 1).Format("20060102"),
+	}
 	c.forgetOtherDays(sport, adjacent)
 
 	// A match can appear on two days' lists (multi-day cricket). The first copy wins, so today's fresh data
