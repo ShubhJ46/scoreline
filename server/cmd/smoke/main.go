@@ -30,6 +30,8 @@ func main() {
 	fromESPN := flag.Bool("espn", false, "check ESPN's live feed directly")
 	server := flag.String("server", "", "base URL of a running server to check, e.g. http://localhost:8080")
 	timeout := flag.Duration("timeout", 90*time.Second, "overall time limit (a sleeping host needs time to wake)")
+	allowDown := flag.Bool("allow-unreachable", false,
+		"a server that never answers (the Mac asleep) is a warning, not a failure; one that answers wrongly still fails")
 	flag.Parse()
 
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
@@ -40,7 +42,7 @@ func main() {
 	case *fromESPN:
 		checkESPN(ctx, r)
 	case *server != "":
-		checkServer(ctx, r, strings.TrimRight(*server, "/"))
+		checkServer(ctx, r, strings.TrimRight(*server, "/"), *allowDown)
 	default:
 		flag.Usage()
 		os.Exit(2)
@@ -49,12 +51,25 @@ func main() {
 		fmt.Println("\nFAILED")
 		os.Exit(1)
 	}
+	if r.warned {
+		fmt.Println("\npassed with warnings")
+		return
+	}
 	fmt.Println("\nall checks passed")
 }
 
-type report struct{ failed bool }
+type report struct{ failed, warned bool }
 
 func (r *report) pass(format string, args ...any) { fmt.Printf("PASS  "+format+"\n", args...) }
+
+// warn reports a problem that doesn't fail the check, as a GitHub Actions warning when run there.
+func (r *report) warn(format string, args ...any) {
+	r.warned = true
+	fmt.Printf("WARN  "+format+"\n", args...)
+	if os.Getenv("GITHUB_ACTIONS") == "true" {
+		fmt.Printf("::warning::"+format+"\n", args...)
+	}
+}
 
 func (r *report) fail(format string, args ...any) {
 	r.failed = true
@@ -90,9 +105,13 @@ func checkESPN(ctx context.Context, r *report) {
 	}
 }
 
-func checkServer(ctx context.Context, r *report, base string) {
-	if err := waitForStatus(ctx, base); err != nil {
-		r.fail("/status: %v", err)
+func checkServer(ctx context.Context, r *report, base string, allowDown bool) {
+	if answered, err := waitForStatus(ctx, base); err != nil {
+		if !answered && allowDown {
+			r.warn("/status: server unreachable, so nothing was checked: %v", err)
+		} else {
+			r.fail("/status: %v", err)
+		}
 		return // nothing else can pass without data
 	}
 	r.pass("/status: every sport has fresh data")
@@ -137,34 +156,36 @@ func checkServer(ctx context.Context, r *report, base string) {
 	}
 }
 
-// waitForStatus polls /status until every sport is fresh or ctx ends.
-func waitForStatus(ctx context.Context, base string) error {
-	var last error
+// waitForStatus polls /status until every sport is fresh or ctx ends. answered reports whether the server
+// ever responded at all.
+func waitForStatus(ctx context.Context, base string) (answered bool, err error) {
 	for {
-		last = statusOnce(ctx, base)
-		if last == nil {
-			return nil
+		got, err := statusOnce(ctx, base)
+		answered = answered || got
+		if err == nil {
+			return true, nil
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("gave up: %w", last)
+			return answered, fmt.Errorf("gave up: %w", err)
 		case <-time.After(3 * time.Second):
 		}
 	}
 }
 
-func statusOnce(ctx context.Context, base string) error {
+// statusOnce asks /status once. answered is false when no HTTP response came back at all.
+func statusOnce(ctx context.Context, base string) (answered bool, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/status", nil)
 	if err != nil {
-		return err
+		return false, err
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return err
+		return false, err
 	}
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK { // 503: some sport has no fresh data (yet)
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
+		return true, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
-	return nil
+	return true, nil
 }

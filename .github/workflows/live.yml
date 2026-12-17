@@ -1,6 +1,7 @@
 # Live check against the real world, which unit tests can't see: is the server up, and is ESPN's feed still
-# parsing into healthy data? Fails (and GitHub emails you) when either breaks, including when the Mac that
-# hosts the server is off or asleep.
+# parsing into healthy data? Fails (and GitHub emails you) when the server answers wrongly or with unhealthy
+# data. A server that doesn't answer at all, usually the Mac that hosts it asleep, is only a warning: the app
+# reads ESPN itself then, so it isn't worth an email.
 #
 # It checks the server, not ESPN directly: ESPN refuses requests from cloud machines like GitHub's runners,
 # which is why the server runs on a home Mac. Set the server's address as a repository secret SCORELINE_URL
@@ -28,4 +29,4 @@ jobs:
           cache-dependency-path: server/go.sum
       - name: Server
         if: env.SCORELINE_URL != ''
-        run: go run ./cmd/smoke -server "$SCORELINE_URL"
+        run: go run ./cmd/smoke -allow-unreachable -server "$SCORELINE_URL"
