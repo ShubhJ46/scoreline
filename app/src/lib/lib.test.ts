@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Match, Team } from '../types.ts';
 import { buildSections, compareMatches, searchSection } from './sections.ts';
-import { splitScore, statusLine } from './format.ts';
+import { initials, splitScore, statusLine } from './format.ts';
 import { applyUpdate, parseUpdate } from './protocol.ts';
 import { toggled } from './favourites.ts';
 import { searchRank } from './search.ts';
@@ -146,4 +146,10 @@ test('espn: parses exactly as the server does', () => {
     assert.deepEqual(parseScoreboard(sport, testdata(`${file}.json`)), testdata(`${file}.want.json`), file);
   }
   assert.throws(() => parseScoreboard('football', { code: 2502, detail: 'http error: bad gateway' }));
+});
+
+test('initials', () => {
+  assert.equal(initials('Real Ávila'), 'RÁ');
+  assert.equal(initials('Arosa'), 'A');
+  assert.equal(initials('Brighton & Hove Albion'), 'BH');
 });

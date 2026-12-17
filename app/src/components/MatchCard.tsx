@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Favourites } from '../lib/favourites';
-import { splitScore, statusLine } from '../lib/format';
+import { initials, splitScore, statusLine } from '../lib/format';
 import { font, radius, space, themed } from '../theme';
 import type { Match, Team } from '../types';
 import { StarButton } from './StarButton';
@@ -51,8 +51,12 @@ function TeamRow({ team }: { team: Team }) {
   const [score, detail] = splitScore(team.score);
   return (
     <View style={[styles.row, styles.teamRow]}>
-      <View style={[styles.logoSlot, !!team.logo && styles.logoDisc]}>
-        {team.logo ? <Image source={{ uri: team.logo }} style={styles.logo} /> : null}
+      <View style={[styles.logoSlot, team.logo ? styles.logoDisc : styles.noLogo]}>
+        {team.logo ? (
+          <Image source={{ uri: team.logo }} style={styles.logo} />
+        ) : (
+          <Text style={styles.initials}>{initials(team.name)}</Text>
+        )}
       </View>
       <Text style={[styles.team, team.winner && styles.bold]} numberOfLines={1}>
         {team.name}
@@ -82,6 +86,8 @@ const useStyles = themed((colors) =>
     teamRow: { flex: 1 },
     logoSlot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
     logoDisc: { backgroundColor: colors.logoBackdrop },
+    noLogo: { backgroundColor: colors.surfaceMuted },
+    initials: { fontSize: 9, fontWeight: '700', color: colors.textSecondary },
     logo: { width: 18, height: 18 }, // the server asks ESPN for 64 px logos: enough for 3x screens at this size
     team: { flex: 1, fontSize: font.body, color: colors.text },
     scoreColumn: { alignItems: 'flex-end', maxWidth: '50%' },

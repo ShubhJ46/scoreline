@@ -25,3 +25,14 @@ export function statusLine(m: Match, now = Date.now()): string {
     minute: '2-digit',
   });
 }
+
+/** Stand-in for a missing logo: the first letters of the first two words (skipping "&" and numbers), "Real Ávila" → "RÁ". */
+export function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter((word) => /^\p{L}/u.test(word))
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join('')
+    .toUpperCase();
+}
