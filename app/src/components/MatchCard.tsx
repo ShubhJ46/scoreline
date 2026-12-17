@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useReducer } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Favourites } from '../lib/favourites';
 import { initials, splitScore, statusLine } from '../lib/format';
@@ -46,14 +46,27 @@ export const MatchCard = memo(function MatchCard({ match, favourites, onToggleFa
   );
 });
 
+// ESPN sometimes links logos that don't exist (Sri Lankan clubs): remembered so they aren't fetched again.
+// ponytail: never pruned; a handful of URLs a day.
+const brokenLogos = new Set<string>();
+
 function TeamRow({ team }: { team: Team }) {
   const styles = useStyles();
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [score, detail] = splitScore(team.score);
+  const logo = team.logo && !brokenLogos.has(team.logo) ? team.logo : '';
   return (
     <View style={[styles.row, styles.teamRow]}>
-      <View style={[styles.logoSlot, team.logo ? styles.logoDisc : styles.noLogo]}>
-        {team.logo ? (
-          <Image source={{ uri: team.logo }} style={styles.logo} />
+      <View style={[styles.logoSlot, logo ? styles.logoDisc : styles.noLogo]}>
+        {logo ? (
+          <Image
+            source={{ uri: logo }}
+            style={styles.logo}
+            onError={() => {
+              brokenLogos.add(logo);
+              rerender();
+            }}
+          />
         ) : (
           <Text style={styles.initials}>{team.abbr || initials(team.name)}</Text>
         )}
