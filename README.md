@@ -43,7 +43,8 @@ app/                            Expo SDK 58, TypeScript
   App.tsx                       root
   src/screens/ScoresScreen.tsx  the one screen
   src/components/               MatchCard, SportTabs, ShowMoreButton
-  src/hooks/useMatches.ts       WebSocket subscription with reconnect
+  src/lib/connection.ts         server stream, reconnects, ESPN fallback (tested)
+  src/hooks/useMatches.ts       wires it into React
   src/lib/                      pure logic (sections, formatting, message parsing) with unit tests
   src/types.ts                  mirrors server/internal/match: change both together
   src/theme.ts                  colours and sizes
