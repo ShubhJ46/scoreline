@@ -44,7 +44,7 @@ export type ConnectionDeps = {
  * itself every DIRECT_POLL_MS, and keeps trying the server until it answers again.
  */
 export function startConnection(d: ConnectionDeps): { resume(): void; stop(): void } {
-  let drop: (() => void) | undefined; // abandons the current socket
+  let current: { close(): void } | undefined; // the socket in use; events from any other are ignored
   let failures = 0; // connection attempts since the server last answered
   let deadline: ReturnType<typeof setTimeout> | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -76,22 +76,27 @@ export function startConnection(d: ConnectionDeps): { resume(): void; stop(): vo
     polling = false;
   };
 
+  // Abandon the current socket: its late events are ignored, and if it opens later, open closes it.
+  const drop = () => {
+    current?.close();
+    current = undefined;
+  };
+
   // Give up on the current socket if it says nothing for ms, whether still connecting or open.
   const giveUpAfter = (ms: number) => {
     clearTimeout(deadline);
     deadline = setTimeout(() => {
       d.log(`server: nothing for ${ms / 1000} s, giving up on this connection`);
-      drop?.();
+      drop();
       lost(true);
     }, ms);
   };
 
   const connect = () => {
-    let alive = true;
     const socket = d.openSocket(`${d.url}/ws`, {
       open: () => {
         // React Native can't cancel a socket that is still connecting, so one abandoned then is closed now.
-        if (!alive) return socket.close();
+        if (socket !== current) return socket.close();
         d.log('server: connected');
         failures = 0;
         clearInterval(direct);
@@ -100,31 +105,28 @@ export function startConnection(d: ConnectionDeps): { resume(): void; stop(): vo
         giveUpAfter(SERVER_SILENCE_MS);
       },
       message: (data) => {
-        if (!alive) return;
+        if (socket !== current) return;
         giveUpAfter(SERVER_SILENCE_MS);
         const update = parseUpdate(data); // null for a heartbeat
         if (update) d.onMatches((prev) => ({ ...prev, [update.sport]: applyUpdate(prev[update.sport], update) }));
       },
       error: (message) => {
-        if (alive) d.log(`server: error ${message}`.trim());
+        if (socket === current) d.log(`server: error ${message}`.trim());
       },
       close: (code, reason) => {
-        if (!alive) return;
+        if (socket !== current) return;
         d.log(`server: closed (code ${code}${reason ? `, ${reason}` : ''})`);
         lost(false);
       },
     });
-    drop = () => {
-      alive = false;
-      socket.close();
-    };
+    current = socket;
     giveUpAfter(CONNECT_TIMEOUT_MS);
   };
 
   // The server is gone. A dropped connection (a server restart, a network change) gets one quick retry
   // before the phone reads ESPN itself; a silent or hung one has already had its chance.
   const lost = (silent: boolean) => {
-    drop = undefined;
+    current = undefined;
     clearTimeout(deadline);
     if (!direct && (silent || ++failures > 1)) {
       d.log('reading ESPN directly until the server answers');
@@ -142,7 +144,7 @@ export function startConnection(d: ConnectionDeps): { resume(): void; stop(): vo
       if (direct) pollEspn();
     },
     stop: () => {
-      drop?.(); // so its close doesn't start a reconnect
+      drop(); // so its close doesn't start a reconnect
       clearTimeout(deadline);
       clearTimeout(retry);
       clearInterval(direct);

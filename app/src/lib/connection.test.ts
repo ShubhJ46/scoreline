@@ -3,7 +3,8 @@
 // socket that opens after it was given up on. Timers are mocked, so a test can skip ahead minutes at once.
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Match, Sport } from '../types.ts';
+import type { Sport } from '../types.ts';
+import { m } from './fixtures.ts';
 import {
   CONNECT_TIMEOUT_MS,
   DIRECT_POLL_MS,
@@ -33,7 +34,7 @@ function setup({ active = true } = {}) {
     fetchEspn: async (sport) => {
       espnCalls.push(sport);
       if (state.espnDown) throw new Error('offline');
-      return [match(`espn-${sport}`, sport)];
+      return [m(`espn-${sport}`, { sport })];
     },
     isActive: () => state.active,
     log: (msg) => logs.push(msg),
@@ -42,10 +43,6 @@ function setup({ active = true } = {}) {
   });
   const last = () => sockets[sockets.length - 1];
   return { sockets, espnCalls, logs, state, connection, last };
-}
-
-function match(id: string, sport: Sport = 'cricket'): Match {
-  return { id, sport, league: 'L', title: '', state: 'in', status: '', start: '', teams: [] } as unknown as Match;
 }
 
 // Moves the mocked clock on, then lets the promises it started (ESPN fetches) settle.
@@ -61,7 +58,7 @@ test('connection: applies the server stream and ignores heartbeats', () => {
   const { last, state } = setup();
   last().on.open();
   assert.equal(state.source, 'server');
-  last().on.message(JSON.stringify({ sport: 'football', full: true, matches: [match('a', 'football')] }));
+  last().on.message(JSON.stringify({ sport: 'football', full: true, matches: [m('a', { sport: 'football' })] }));
   last().on.message('{"heartbeat":true}');
   assert.deepEqual(
     state.matches.football.map((m) => m.id),

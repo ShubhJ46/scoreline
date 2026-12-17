@@ -11,21 +11,7 @@ import { toggled } from './favourites.ts';
 import { searchRank } from './search.ts';
 import { readFileSync } from 'node:fs';
 import { parseScoreboard } from './espn.ts';
-
-function m(id: string, over: Partial<Match> = {}): Match {
-  return {
-    id,
-    sport: 'cricket',
-    league: 'L',
-    title: '',
-    state: 'in',
-    status: '',
-    start: '2026-12-13T10:00:00Z',
-    priority: 3,
-    teams: [],
-    ...over,
-  };
-}
+import { m } from './fixtures.ts';
 
 function team(name: string, abbr = ''): Team {
   return { name, abbr, score: '', winner: false };
