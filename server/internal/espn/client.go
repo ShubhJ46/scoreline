@@ -33,8 +33,9 @@ const (
 // ESPN names football "soccer".
 var sportParam = map[match.Sport]string{match.Cricket: "cricket", match.Football: "soccer"}
 
-// Client fetches a window of matches per sport: ESPN's current day (including anything live) on every call,
-// plus yesterday and tomorrow from a cache. It is safe for concurrent use.
+// Client fetches a window of matches per sport: ESPN's current day (including anything live) and today's UTC
+// date on every call, plus yesterday and tomorrow from a cache. ESPN's current day runs on US time, hours behind
+// UTC, so until it rolls over the UTC day's matches, live ones included, are only on the dated list. It is safe for concurrent use.
 type Client struct {
 	http    *http.Client
 	baseURL string
@@ -65,30 +66,31 @@ func NewClient(log *slog.Logger) *Client {
 	}
 }
 
-// Fetch returns yesterday's, today's and tomorrow's matches for sport, normalized. It fails only if today's
-// request fails: a failed adjacent day falls back to its last cached copy, so results don't flicker away.
+// Fetch returns yesterday's, today's and tomorrow's matches for sport, normalized. It fails only if the
+// current-day request fails: a failed dated day falls back to its last good copy, so results don't flicker away.
 func (c *Client) Fetch(ctx context.Context, sport match.Sport) ([]match.Match, error) {
 	current, err := c.fetchDay(ctx, sport, "") // no date: ESPN's current day, with live multi-day matches
 	if err != nil {
 		return nil, err
 	}
 	now := c.now().UTC()
-	// ESPN's current day runs on US time, hours behind UTC, so today's UTC date is fetched too or its
-	// matches go missing until ESPN rolls over.
-	adjacent := []string{
-		now.Format("20060102"), now.AddDate(0, 0, -1).Format("20060102"), now.AddDate(0, 0, 1).Format("20060102"),
+	today := now.Format("20060102")
+	adjacent := []string{now.AddDate(0, 0, -1).Format("20060102"), now.AddDate(0, 0, 1).Format("20060102")}
+	c.forgetOtherDays(sport, append(adjacent, today))
+	lists := [][]match.Match{c.datedDay(ctx, sport, today, 0)} // no TTL: it can have live matches
+	for _, date := range adjacent {
+		lists = append(lists, c.datedDay(ctx, sport, date, adjacentDayTTL))
 	}
-	c.forgetOtherDays(sport, adjacent)
 
-	// A match can appear on two days' lists (multi-day cricket). The first copy wins, so today's fresh data
-	// beats a cached day, and the order is deterministic for the hub's change check.
+	// A match can appear on several days' lists (multi-day cricket). The first copy wins, so the current
+	// day's data beats a cached day, and the order is deterministic for the hub's change check.
 	out := current
 	seen := make(map[string]bool, len(out))
 	for _, m := range out {
 		seen[m.ID] = true
 	}
-	for _, date := range adjacent {
-		for _, m := range c.adjacentDay(ctx, sport, date) {
+	for _, list := range lists {
+		for _, m := range list {
 			if !seen[m.ID] {
 				seen[m.ID] = true
 				out = append(out, m)
@@ -98,7 +100,9 @@ func (c *Client) Fetch(ctx context.Context, sport match.Sport) ([]match.Match, e
 	return out, nil
 }
 
-func (c *Client) adjacentDay(ctx context.Context, sport match.Sport, date string) []match.Match {
+// datedDay returns date's matches, fetched at most once per ttl. A failed fetch keeps the last good copy and
+// waits adjacentDayRetry before trying again.
+func (c *Client) datedDay(ctx context.Context, sport match.Sport, date string, ttl time.Duration) []match.Match {
 	key := dayKey{sport, date}
 	c.mu.Lock()
 	cached := c.cache[key]
@@ -112,7 +116,7 @@ func (c *Client) adjacentDay(ctx context.Context, sport match.Sport, date string
 			"have_copy", cached.matches != nil, "err", err)
 		cached.expires = now.Add(adjacentDayRetry)
 	} else {
-		cached = cachedDay{ms, now.Add(adjacentDayTTL)}
+		cached = cachedDay{ms, now.Add(ttl)}
 	}
 	c.mu.Lock()
 	c.cache[key] = cached

@@ -94,14 +94,14 @@ func TestFetchCachesAdjacentDays(t *testing.T) {
 	ctx := context.Background()
 
 	c.Fetch(ctx, match.Football) // ESPN's current day, then today, yesterday and tomorrow by UTC
-	c.Fetch(ctx, match.Football) // today only
-	if n := fake.requests.Load(); n != 5 {
-		t.Fatalf("within the TTL: %d requests, want 5", n)
+	c.Fetch(ctx, match.Football) // current day and UTC today only
+	if n := fake.requests.Load(); n != 6 {
+		t.Fatalf("within the TTL: %d requests, want 6", n)
 	}
 	*now = now.Add(adjacentDayTTL)
 	c.Fetch(ctx, match.Football) // TTL passed: all four again
-	if n := fake.requests.Load(); n != 9 {
-		t.Fatalf("after the TTL: %d requests, want 9", n)
+	if n := fake.requests.Load(); n != 10 {
+		t.Fatalf("after the TTL: %d requests, want 10", n)
 	}
 }
 
@@ -126,14 +126,14 @@ func TestFailedDayWaitsBeforeRetrying(t *testing.T) {
 	ctx := context.Background()
 
 	c.Fetch(ctx, match.Football) // current day, UTC today, yesterday, tomorrow (fails)
-	c.Fetch(ctx, match.Football) // current day only: tomorrow is not retried on the next poll
-	if n := fake.requests.Load(); n != 5 {
-		t.Fatalf("right after a failure: %d requests, want 5", n)
+	c.Fetch(ctx, match.Football) // current day and UTC today: tomorrow is not retried on the next poll
+	if n := fake.requests.Load(); n != 6 {
+		t.Fatalf("right after a failure: %d requests, want 6", n)
 	}
 	*now = now.Add(adjacentDayRetry)
-	c.Fetch(ctx, match.Football) // current day and tomorrow again
-	if n := fake.requests.Load(); n != 7 {
-		t.Fatalf("after the retry delay: %d requests, want 7", n)
+	c.Fetch(ctx, match.Football) // current day, UTC today and tomorrow again
+	if n := fake.requests.Load(); n != 9 {
+		t.Fatalf("after the retry delay: %d requests, want 9", n)
 	}
 }
 

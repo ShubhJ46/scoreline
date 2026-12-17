@@ -26,7 +26,7 @@ export function statusLine(m: Match, now = Date.now()): string {
   });
 }
 
-/** Stand-in for a missing logo: the first letters of the first two words (skipping "&" and numbers), "Real Ávila" → "RÁ". */
+/** Stand-in for a missing logo when ESPN gives no abbreviation either: the first letters of the first two words (skipping "&" and numbers), "Real Ávila" → "RÁ". */
 export function initials(name: string): string {
   return name
     .split(/\s+/)

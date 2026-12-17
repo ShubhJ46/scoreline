@@ -7,8 +7,11 @@ import type { Match, MatchState, Sport, Team } from '../types';
 const BASE = 'https://site.api.espn.com/apis/personalized/v2/scoreboard/header';
 const ESPN_SPORT: Record<Sport, string> = { cricket: 'cricket', football: 'soccer' };
 const DAY_MS = 24 * 60 * 60 * 1000;
-const ADJACENT_TTL_MS = 10 * 60 * 1000; // yesterday and tomorrow rarely change
-const ADJACENT_RETRY_MS = 60 * 1000;
+// Dated days are refreshed far less often than ESPN's current day. Today's UTC date can have live matches
+// (ESPN's day runs on US time, hours behind), but the server refetches it every poll; here that would double
+// the mobile data, so the fallback accepts scores up to 10 minutes old in the hours before ESPN rolls over.
+const DATED_TTL_MS = 10 * 60 * 1000;
+const DATED_RETRY_MS = 60 * 1000;
 
 type Competitor = {
   id?: string;
@@ -39,13 +42,13 @@ type Feed = {
   sports?: { leagues?: { name: string; slug: string; events?: EspnEvent[] }[] }[];
 };
 
-/** Yesterday's, today's and tomorrow's matches for sport. Fails only if today's request fails. */
+/** Yesterday's, today's and tomorrow's matches for sport. Fails only if ESPN's current-day request fails. */
 export async function fetchEspn(sport: Sport): Promise<Match[]> {
   // UTC dates, as the server uses.
   const day = (offset: number) => new Date(Date.now() + offset * DAY_MS).toISOString().slice(0, 10).replaceAll('-', '');
-  const [out, ...adjacent] = await Promise.all([fetchDay(sport), adjacentDay(sport, day(0)), adjacentDay(sport, day(-1)), adjacentDay(sport, day(1))]);
+  const [out, ...dated] = await Promise.all([fetchDay(sport), ...[0, -1, 1].map((n) => datedDay(sport, day(n)))]);
   const seen = new Set(out.map((m) => m.id));
-  for (const list of adjacent) {
+  for (const list of dated) {
     for (const m of list) {
       if (!seen.has(m.id)) {
         seen.add(m.id);
@@ -56,19 +59,19 @@ export async function fetchEspn(sport: Sport): Promise<Match[]> {
   return out;
 }
 
-// ponytail: never pruned; two entries per sport per day the app stays open.
-const adjacentCache = new Map<string, { matches: Match[]; expires: number }>();
+// ponytail: never pruned; three entries per sport per day the app stays open.
+const datedCache = new Map<string, { matches: Match[]; expires: number }>();
 
-async function adjacentDay(sport: Sport, date: string): Promise<Match[]> {
+async function datedDay(sport: Sport, date: string): Promise<Match[]> {
   const key = `${sport}:${date}`;
-  const hit = adjacentCache.get(key);
+  const hit = datedCache.get(key);
   if (hit && Date.now() < hit.expires) return hit.matches;
   try {
     const matches = await fetchDay(sport, date);
-    adjacentCache.set(key, { matches, expires: Date.now() + ADJACENT_TTL_MS });
+    datedCache.set(key, { matches, expires: Date.now() + DATED_TTL_MS });
     return matches;
   } catch {
-    adjacentCache.set(key, { matches: hit?.matches ?? [], expires: Date.now() + ADJACENT_RETRY_MS });
+    datedCache.set(key, { matches: hit?.matches ?? [], expires: Date.now() + DATED_RETRY_MS });
     return hit?.matches ?? [];
   }
 }

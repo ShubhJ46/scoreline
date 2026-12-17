@@ -55,7 +55,7 @@ function TeamRow({ team }: { team: Team }) {
         {team.logo ? (
           <Image source={{ uri: team.logo }} style={styles.logo} />
         ) : (
-          <Text style={styles.initials}>{initials(team.name)}</Text>
+          <Text style={styles.initials}>{team.abbr || initials(team.name)}</Text>
         )}
       </View>
       <Text style={[styles.team, team.winner && styles.bold]} numberOfLines={1}>
@@ -87,7 +87,7 @@ const useStyles = themed((colors) =>
     logoSlot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
     logoDisc: { backgroundColor: colors.logoBackdrop },
     noLogo: { backgroundColor: colors.surfaceMuted },
-    initials: { fontSize: 9, fontWeight: '700', color: colors.textSecondary },
+    initials: { fontSize: 8, fontWeight: '700', color: colors.textSecondary }, // up to 4 letters: "LEIR"
     logo: { width: 18, height: 18 }, // the server asks ESPN for 64 px logos: enough for 3x screens at this size
     team: { flex: 1, fontSize: font.body, color: colors.text },
     scoreColumn: { alignItems: 'flex-end', maxWidth: '50%' },
