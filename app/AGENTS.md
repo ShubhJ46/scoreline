@@ -10,15 +10,15 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+`npx expo install` and `npx expo lint` fail here with npm 11.17 (`EALLOWSCRIPTS`), so don't use them. To add or update a package, put the SDK-compatible version in `package.json` (listed in `node_modules/expo/bundledNativeModules.json`, or in the versioned docs) and run `npm install`.
 
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
+npm install                 # after editing package.json, see above
 npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
+npm run lint                # lint
+npm run typecheck           # typecheck
+npm test                    # unit tests
 npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
 ```
 
 Run lint and typecheck before declaring any task done.
